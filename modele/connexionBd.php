@@ -67,4 +67,10 @@ try {
     die("❌ Erreur de connexion SQLite : " . $e->getMessage() .
         "<br>Assure-toi que le dossier <b>/data</b> existe à la racine du site et qu'il est accessible en écriture.");
 }
+
+// Configuration Radarr
+define('RADARR_URL', 'http://localhost:7878');
+define('RADARR_API_KEY', 'TA_CLE_API_RADARR');
+define('RADARR_ROOT_FOLDER', '/movies');
+define('RADARR_QUALITY_PROFILE_ID', 1);
 ?>

@@ -167,6 +167,11 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
                     <i class="fas fa-play"></i><span class="btn-label">Bande-annonce</span>
                 </button>
             <?php endif; ?>
+            <?php if (!$tv): ?>
+                <button type="button" class="btn btn-glass btn-round has-label" id="btnRadarr" aria-label="Télécharger via Radarr" title="Télécharger via Radarr">
+                    <i class="fas fa-download" id="radarrIcon"></i><span class="btn-label" id="radarrLabel">Radarr</span>
+                </button>
+            <?php endif; ?>
             <button type="button" class="btn btn-glass btn-round btn-danger" data-action="supprimerFilm" <?= si('a_voir en_cours vu', $statut) ?>
                     data-confirm="Retirer <?= $tv ? 'cette série' : 'ce film' ?> de ta collection ?" aria-label="Retirer de la collection" title="Retirer de la collection">
                 <i class="fas fa-trash"></i>
@@ -379,6 +384,56 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
         videoDialog.showModal();
     });
     videoDialog.addEventListener('close', () => videoFrame.src = 'about:blank');
+    <?php endif; ?>
+
+    <?php if (!$tv): ?>
+    const btnRadarr = document.getElementById('btnRadarr');
+    const radarrIcon = document.getElementById('radarrIcon');
+    const radarrLabel = document.getElementById('radarrLabel');
+
+    function majBoutonRadarr(exists, hasFile) {
+        if (hasFile) {
+            btnRadarr.classList.add('is-radarr-ready');
+            radarrIcon.className = 'fas fa-circle-check';
+            radarrLabel.textContent = 'Téléchargé';
+            btnRadarr.title = 'Déjà disponible sur Radarr';
+        } else if (exists) {
+            btnRadarr.classList.add('is-radarr-queued');
+            radarrIcon.className = 'fas fa-clock';
+            radarrLabel.textContent = 'Dans Radarr';
+            btnRadarr.title = 'Déjà suivi par Radarr (cliquer pour relancer la recherche)';
+        }
+    }
+
+    fetch('../modele/radarr.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tmdb_id: TMDB_ID, action: 'status' })
+    })
+    .then(r => r.json())
+    .then(d => { if (d.success) majBoutonRadarr(d.exists, d.hasFile); })
+    .catch(() => {});
+
+    btnRadarr.addEventListener('click', async () => {
+        btnRadarr.disabled = true;
+        const prevClass = radarrIcon.className;
+        radarrIcon.className = 'fas fa-spinner fa-spin';
+        try {
+            const r = await fetch('../modele/radarr.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tmdb_id: TMDB_ID, action: 'add' })
+            });
+            const d = await r.json();
+            if (!d.success) throw new Error(d.message);
+            toast(d.message);
+            majBoutonRadarr(true, false);
+        } catch (e) {
+            radarrIcon.className = prevClass;
+            toast('Radarr : ' + e.message, true);
+        }
+        btnRadarr.disabled = false;
+    });
     <?php endif; ?>
 </script>
 
