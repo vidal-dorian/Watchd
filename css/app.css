@@ -119,9 +119,28 @@ img { display: block; max-width: 100%; }
 .btn-danger:hover { background: rgba(229, 9, 20, 0.3); color: #ff8a92; }
 .btn-label { display: none; }
 
-/* États du bouton Radarr sur la fiche film */
-.btn.is-radarr-queued { background: rgba(245, 197, 24, 0.2); color: #ffe27a; box-shadow: inset 0 0 0 1px rgba(245, 197, 24, 0.35); }
-.btn.is-radarr-ready  { background: rgba(48, 209, 88, 0.22); color: #7ceaa3; box-shadow: inset 0 0 0 1px rgba(48, 209, 88, 0.35); }
+/* États du bouton et de la pastille Radarr sur la fiche film */
+#btnRadarr[data-state="searching"],
+#btnRadarr[data-state="downloading"] {
+    background: rgba(64, 200, 224, 0.22); color: #9eeaf7;
+    box-shadow: inset 0 0 0 1px rgba(64, 200, 224, 0.38);
+}
+#btnRadarr[data-state="warning"],
+#btnRadarr[data-state="empty"] {
+    background: rgba(245, 197, 24, 0.2); color: #ffe27a;
+    box-shadow: inset 0 0 0 1px rgba(245, 197, 24, 0.35);
+}
+#btnRadarr[data-state="ready"] {
+    background: rgba(48, 209, 88, 0.22); color: #7ceaa3;
+    box-shadow: inset 0 0 0 1px rgba(48, 209, 88, 0.35);
+}
+
+.pill-radarr { cursor: pointer; transition: background 0.2s; }
+.pill-radarr[data-state="searching"],
+.pill-radarr[data-state="downloading"] { background: rgba(64, 200, 224, 0.22); color: #9eeaf7; }
+.pill-radarr[data-state="warning"],
+.pill-radarr[data-state="empty"] { background: rgba(245, 197, 24, 0.2); color: #ffe27a; }
+.pill-radarr[data-state="ready"] { background: rgba(48, 209, 88, 0.22); color: #7ceaa3; }
 
 .icon-btn {
     display: grid; place-items: center; flex-shrink: 0;
