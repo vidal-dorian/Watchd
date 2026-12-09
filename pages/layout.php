@@ -43,7 +43,7 @@ function imgAffiche($url, $alt = '') { ?>
 <?php }
 
 // $base : chemin vers la racine ('' depuis index.php, '../' depuis pages/)
-// $actif : 'collection' | 'ajouter' | 'arrivees' | null
+// $actif : 'collection' | 'ajouter' | 'arrivees' | 'reglages' | null
 // $opts : 'classe' (classe du body), 'ambiance' (image du halo de fond), 'barre' (afficher la barre du haut)
 function enTete($base, $titre, $actif, $opts = []) {
     $nbNotifs = nbNotifsBadge(); ?>
@@ -110,6 +110,9 @@ function enTete($base, $titre, $actif, $opts = []) {
         <a href="<?= $base ?>pages/notifications.php" <?= $actif === 'arrivees' ? 'aria-current="page"' : '' ?>>
             <i class="fas fa-bell"></i> Arrivées<?php badgeNotifs($nbNotifs) ?>
         </a>
+        <a href="<?= $base ?>pages/reglages.php" <?= $actif === 'reglages' ? 'aria-current="page"' : '' ?>>
+            <i class="fas fa-gear"></i> Réglages
+        </a>
     </nav>
 </header>
 <?php endif;
@@ -127,6 +130,10 @@ function piedDePage($base, $actif, $nav = true) {
     </a>
     <a href="<?= $base ?>pages/notifications.php" <?= $actif === 'arrivees' ? 'aria-current="page"' : '' ?>>
         <i class="fas fa-bell"></i><span>Arrivées</span><?php badgeNotifs($nbNotifs) ?>
+    </a>
+    <!-- Icône seule sur mobile : quatre onglets avec texte ne tiennent pas sur 360 px -->
+    <a href="<?= $base ?>pages/reglages.php" class="nav-icone" aria-label="Réglages" <?= $actif === 'reglages' ? 'aria-current="page"' : '' ?>>
+        <i class="fas fa-gear"></i>
     </a>
 </nav>
 <?php endif; ?>

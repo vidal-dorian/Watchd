@@ -85,6 +85,25 @@ try {
         $pdo->commit();
     }
 
+    // Migration v4 : raccourcis vers d'autres services (onglet Réglages). Simples liens ouverts
+    // par le navigateur : Watchd ne contacte jamais ces adresses lui-même.
+    if ($pdo->query("PRAGMA user_version")->fetchColumn() < 4) {
+        $pdo->beginTransaction();
+        $pdo->exec("CREATE TABLE liens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nom TEXT NOT NULL,
+            url TEXT NOT NULL,               -- http:// ou https:// uniquement (vérifié à l'enregistrement)
+            ordre INTEGER NOT NULL DEFAULT 0,
+            date_ajout DATETIME DEFAULT CURRENT_TIMESTAMP
+        )");
+        // Les deux adresses du NAS demandées au départ : renommables ou supprimables depuis Réglages
+        $pdo->exec("INSERT INTO liens (nom, url, ordre) VALUES
+            ('NAS · port 5800', 'http://192.168.1.35:5800/', 1),
+            ('NAS · port 7878', 'http://192.168.1.35:7878/', 2)");
+        $pdo->exec("PRAGMA user_version = 4");
+        $pdo->commit();
+    }
+
 } catch (PDOException $e) {
     // Si le dossier n'existe pas ou qu'il y a un problème de droit
     die("❌ Erreur de connexion SQLite : " . $e->getMessage() .
