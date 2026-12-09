@@ -25,15 +25,28 @@ function isExtended($titre) {
     return preg_match('/(version longue|extended|director|uncut|v\.l\.)/i', $titre);
 }
 
+// Nombre de notifications non lues pour le badge de la navigation (0 si la base n'est pas chargée)
+function nbNotifsBadge() {
+    global $pdo;
+    if (!isset($pdo)) return 0;
+    require_once __DIR__ . '/../modele/notifications.php';
+    return nbNotificationsNonLues($pdo);
+}
+
+function badgeNotifs($nb) {
+    if ($nb > 0) echo '<span class="nav-badge" aria-label="' . $nb . ' non lue' . ($nb > 1 ? 's' : '') . '">' . ($nb > 9 ? '9+' : $nb) . '</span>';
+}
+
 // Image d'affiche avec apparition en fondu une fois chargée
 function imgAffiche($url, $alt = '') { ?>
     <img src="<?= e($url) ?>" alt="<?= e($alt) ?>" loading="lazy" decoding="async" onload="this.classList.add('is-loaded')">
 <?php }
 
 // $base : chemin vers la racine ('' depuis index.php, '../' depuis pages/)
-// $actif : 'collection' | 'ajouter' | null
+// $actif : 'collection' | 'ajouter' | 'arrivees' | null
 // $opts : 'classe' (classe du body), 'ambiance' (image du halo de fond), 'barre' (afficher la barre du haut)
-function enTete($base, $titre, $actif, $opts = []) { ?>
+function enTete($base, $titre, $actif, $opts = []) {
+    $nbNotifs = nbNotifsBadge(); ?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -88,12 +101,16 @@ function enTete($base, $titre, $actif, $opts = []) { ?>
         <a href="<?= $base ?>pages/recherche.php" <?= $actif === 'ajouter' ? 'aria-current="page"' : '' ?>>
             <i class="fas fa-plus"></i> Ajouter
         </a>
+        <a href="<?= $base ?>pages/notifications.php" <?= $actif === 'arrivees' ? 'aria-current="page"' : '' ?>>
+            <i class="fas fa-bell"></i> Arrivées<?php badgeNotifs($nbNotifs) ?>
+        </a>
     </nav>
 </header>
 <?php endif;
 }
 
-function piedDePage($base, $actif, $nav = true) { ?>
+function piedDePage($base, $actif, $nav = true) {
+    $nbNotifs = nbNotifsBadge(); ?>
 <?php if ($nav): ?>
 <nav class="bottomnav" aria-label="Navigation principale">
     <a href="<?= $base ?>index.php" <?= $actif === 'collection' ? 'aria-current="page"' : '' ?>>
@@ -101,6 +118,9 @@ function piedDePage($base, $actif, $nav = true) { ?>
     </a>
     <a href="<?= $base ?>pages/recherche.php" <?= $actif === 'ajouter' ? 'aria-current="page"' : '' ?>>
         <i class="fas fa-plus"></i><span>Ajouter</span>
+    </a>
+    <a href="<?= $base ?>pages/notifications.php" <?= $actif === 'arrivees' ? 'aria-current="page"' : '' ?>>
+        <i class="fas fa-bell"></i><span>Arrivées</span><?php badgeNotifs($nbNotifs) ?>
     </a>
 </nav>
 <?php endif; ?>

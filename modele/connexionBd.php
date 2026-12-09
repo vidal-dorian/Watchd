@@ -61,6 +61,30 @@ try {
         $pdo->commit();
     }
 
+    // Migration v3 : notifications génériques (« arrivées récentes »). N'importe quelle source peut
+    // en créer (Radarr, Watchd lui-même...) via modele/notifications.php.
+    // cle = identifiant unique fourni par la source : si le même événement arrive deux fois
+    // (Radarr qui renvoie le webhook, par exemple), INSERT OR IGNORE évite le doublon.
+    if ($pdo->query("PRAGMA user_version")->fetchColumn() < 3) {
+        $pdo->beginTransaction();
+        $pdo->exec("CREATE TABLE notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            type TEXT NOT NULL,              -- 'arrivee', 'test'... : décide de l'icône
+            source TEXT NOT NULL,            -- 'radarr', 'watchd'...
+            titre TEXT NOT NULL,
+            message TEXT,
+            media_type TEXT,                 -- 'movie' | 'tv' (comme TMDB), NULL si pas lié à un média
+            tmdb_id INTEGER,
+            image TEXT,                      -- URL complète d'une affiche
+            cle TEXT UNIQUE,
+            lu INTEGER NOT NULL DEFAULT 0,
+            date_creation DATETIME DEFAULT CURRENT_TIMESTAMP
+        )");
+        $pdo->exec("CREATE INDEX idx_notifications_date ON notifications (date_creation DESC)");
+        $pdo->exec("PRAGMA user_version = 3");
+        $pdo->commit();
+    }
+
 } catch (PDOException $e) {
     // Si le dossier n'existe pas ou qu'il y a un problème de droit
     die("❌ Erreur de connexion SQLite : " . $e->getMessage() .
