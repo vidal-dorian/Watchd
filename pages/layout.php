@@ -54,6 +54,10 @@ function enTete($base, $titre, $actif, $opts = []) {
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#07070a">
     <title><?= e($titre) ?></title>
+    <link rel="icon" href="<?= $base ?>favicon.ico" sizes="48x48">
+    <link rel="icon" href="<?= $base ?>img/favicon-32.png" type="image/png" sizes="32x32">
+    <link rel="apple-touch-icon" href="<?= $base ?>img/apple-touch-icon.png">
+    <link rel="manifest" href="<?= $base ?>manifest.webmanifest">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://image.tmdb.org">
@@ -93,7 +97,9 @@ function enTete($base, $titre, $actif, $opts = []) {
 <?php endif; ?>
 <?php if ($opts['barre'] ?? true): ?>
 <header class="topbar" id="topbar">
-    <a href="<?= $base ?>index.php" class="logo" aria-label="Watchd, accueil">WATCHD</a>
+    <a href="<?= $base ?>index.php" class="logo" aria-label="Watchd, accueil">
+        <img src="<?= $base ?>img/logo-64.png" alt="" width="32" height="32" class="logo-icon"><span class="logo-text">WATCHD</span>
+    </a>
     <nav class="topnav" aria-label="Navigation principale">
         <a href="<?= $base ?>index.php" <?= $actif === 'collection' ? 'aria-current="page"' : '' ?>>
             <i class="fas fa-film"></i> Collection
