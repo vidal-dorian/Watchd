@@ -636,3 +636,38 @@ label.sheet-label { display: block; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+/* ---------- ARRIVÉES RÉCENTES (notifications) ---------- */
+.topnav a, .bottomnav a { position: relative; }
+.nav-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+    background: var(--accent); color: #fff; font-size: 0.68rem; font-weight: 800; line-height: 1;
+    box-shadow: 0 0 0 2px var(--bg);
+}
+/* Mobile : la pastille se pose sur l'icône, le texte reste aligné avec les autres onglets */
+.bottomnav .nav-badge { position: absolute; top: 6px; left: 32px; }
+
+.notifs { list-style: none; display: grid; gap: 10px; padding: 12px var(--gutter) 0; max-width: 760px; }
+.notif {
+    display: flex; align-items: center; gap: 14px; padding: 10px;
+    border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border);
+    transition: background 0.2s;
+}
+a.notif:hover { background: var(--surface-2); }
+.notif.is-new { background: linear-gradient(90deg, rgba(229, 9, 20, 0.14), var(--surface) 60%); box-shadow: inset 3px 0 0 var(--accent), inset 0 0 0 1px var(--border); }
+.notif-visuel {
+    flex: none; width: 52px; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden;
+    display: grid; place-items: center; background: var(--surface-3); color: var(--muted); font-size: 1.3rem;
+}
+.notif-visuel img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.3s; }
+.notif-visuel img.is-loaded { opacity: 1; }
+.notif-texte { display: grid; gap: 2px; min-width: 0; }
+.notif-texte strong { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notif-texte span { color: var(--muted); font-size: 0.88rem; }
+.notif-texte small { color: var(--muted); font-size: 0.75rem; opacity: 0.8; }
+.notif-texte small i { margin-right: 4px; color: var(--accent-2); }
+/* Trois onglets doivent tenir sur un écran de 360 px */
+@media (max-width: 539px) {
+    .bottomnav a { padding: 0 16px; gap: 7px; }
+    .bottomnav .nav-badge { left: 25px; }
+}
