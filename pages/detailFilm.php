@@ -2,6 +2,7 @@
 // pages/detailFilm.php - Fiche d'un film ou d'une série (?type=tv) (un seul écran, sans scroll vertical)
 require_once __DIR__ . '/../modele/connexionBd.php';
 require_once __DIR__ . '/layout.php';
+require_once __DIR__ . '/../modele/nas.php';
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$id) { header('Location: ../index.php'); exit; }
@@ -135,6 +136,7 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
                 <button type="button" class="pill pill-perso" id="ouvrirAvis" <?= si('vu', $statut) ?> title="Mon avis">
                     <i class="fas fa-heart"></i> <span id="maNote"><?= $avis['note'] ? $avis['note'] . '/10' : 'Noter' ?></span>
                 </button>
+                <?php if (!$tv && estSurNas($id)): ?><span class="pill pill-nas" title="Le fichier est déjà sur le NAS"><i class="fas fa-hard-drive"></i> Sur le NAS</span><?php endif; ?>
                 <?php if (!$tv): ?>
                     <button type="button" class="pill pill-radarr" id="radarrPill" hidden title="Voir le détail Radarr">
                         <i class="fas fa-server" id="radarrPillIcon"></i> <span id="radarrPillText"></span>

@@ -2,6 +2,7 @@
 // index.php - Collection
 require_once __DIR__ . '/modele/connexionBd.php';
 require_once __DIR__ . '/pages/layout.php';
+require_once __DIR__ . '/modele/nas.php';
 
 $sql = "SELECT T.*, s.nom AS saga_nom, s.poster_path AS saga_poster, s.backdrop_path AS saga_backdrop
         FROM (
@@ -89,6 +90,7 @@ function carteFilm($f) {
             <?php if ($img): imgAffiche($img); else: ?><span class="poster-empty"><?= e($f['titre']) ?></span><?php endif; ?>
             <?php if ($note): ?><span class="badge badge-note"><i class="fas fa-star"></i> <?= $note ?></span><?php endif; ?>
             <?php if ($vu): ?><span class="badge badge-vu" title="Vu"><i class="fas fa-check"></i></span><?php endif; ?>
+            <?php if (!$tv && estSurNas($f['tmdb_id'])): ?><span class="badge badge-nas" title="Sur le NAS"><i class="fas fa-hard-drive"></i></span><?php endif; ?>
             <?php if ($enCours): ?><span class="badge badge-encours" title="Saison <?= (int)$f['saison'] ?> en cours"><i class="fas fa-play"></i> S<?= (int)$f['saison'] ?></span><?php endif; ?>
             <?php if (isExtended($f['titre'])): ?><span class="badge badge-vl" title="Version longue">VL</span><?php endif; ?>
             <?php if ($tv): ?><span class="badge badge-serie"><i class="fas fa-tv"></i> Série</span><?php endif; ?>
