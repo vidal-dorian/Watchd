@@ -43,13 +43,13 @@ enTete('../', 'Arrivées - Watchd', 'arrivees');
     </div>
 <?php else: ?>
     <ul class="notifs">
-        <?php foreach ($notifs as $n): ?>
+        <?php foreach ($notifs as $i => $n): ?>
             <?php
             $lien = $n['tmdb_id'] ? 'detailFilm.php?id=' . (int)$n['tmdb_id'] . '&type=' . ($n['media_type'] === 'tv' ? 'tv' : 'movie') : null;
             $balise = $lien ? 'a' : 'div';
             ?>
-            <li>
-                <<?= $balise ?> class="notif<?= $n['lu'] ? '' : ' is-new' ?>"<?= $lien ? ' href="' . e($lien) . '"' : '' ?>>
+            <li style="--i: <?= min($i, 12) ?>">
+                <<?= $balise ?> class="notif<?= $n['lu'] ? '' : ' is-new' ?>"<?= $lien ? ' href="' . e($lien) . '" data-vt' : '' ?>>
                     <span class="notif-visuel">
                         <?php if ($n['image']): imgAffiche($n['image']); else: ?>
                             <i class="fas <?= $icones[$n['type']] ?? 'fa-bell' ?>"></i>

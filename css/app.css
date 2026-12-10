@@ -81,7 +81,8 @@ img { display: block; max-width: 100%; }
     transition: background 0.2s, color 0.2s;
 }
 .topnav a:hover { color: var(--text); background: rgba(255, 255, 255, 0.08); }
-.topnav a[aria-current] { color: var(--text); background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1px var(--border); }
+.topnav a[aria-current] { color: var(--text); }
+.topnav .nav-pill { background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1px var(--border); }
 
 /* ---------- NAVIGATION FLOTTANTE (mobile) ---------- */
 .bottomnav {
@@ -97,7 +98,8 @@ img { display: block; max-width: 100%; }
     border-radius: 999px; font-size: 0.88rem; font-weight: 600; color: var(--muted);
     transition: background 0.25s, color 0.25s;
 }
-.bottomnav a[aria-current] { background: rgba(255, 255, 255, 0.14); color: var(--text); }
+.bottomnav a[aria-current] { color: var(--text); }
+.bottomnav .nav-pill { background: rgba(255, 255, 255, 0.14); }
 .bottomnav a[aria-current] i { color: var(--accent-2); }
 
 /* ---------- BOUTONS ---------- */
@@ -532,7 +534,6 @@ label.sheet-label { display: block; }
     .toolbar.is-hidden { transform: translateY(-110%); }
 }
 ::view-transition-group(poster) { animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.3s; }
 
 /* ================= TABLETTE / PC ================= */
 @media (min-width: 560px) {
@@ -641,6 +642,8 @@ label.sheet-label { display: block; }
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
+    /* Pas de transition entre les pages non plus : changement instantané */
+    @view-transition { navigation: none; }
 }
 /* ---------- ARRIVÉES RÉCENTES (notifications) ---------- */
 .topnav a, .bottomnav a { position: relative; }
@@ -749,3 +752,87 @@ a.notif:hover { background: var(--surface-2); }
 .dl-deconnexion { text-align: center; margin-top: 20px; }
 .dl-deconnexion button { color: var(--muted); font-size: 0.82rem; }
 .dl-deconnexion button:hover { color: var(--text); }
+
+/* =================================================================
+   ANIMATIONS DE NAVIGATION
+   Tout est en CSS (transform / opacity, donc fluide même sur téléphone).
+   Navigateur qui ne connaît pas une fonction = pas d'animation, rien ne casse.
+   « Réduire les animations » (réglage du système) coupe tout, voir plus haut.
+   ================================================================= */
+
+/* --- Transition entre les pages (View Transitions, Chrome/Edge/Safari 18.2+) ---
+   L'ancienne page s'efface vite, la nouvelle monte légèrement en fondu.
+   La barre du haut et la navigation flottante ne bougent pas : elles restent à l'écran. */
+.topbar { view-transition-name: topbar; }
+.bottomnav { view-transition-name: bottomnav; }
+::view-transition-old(root) { animation: vtSortie 0.16s cubic-bezier(0.4, 0, 1, 1) both; }
+::view-transition-new(root) { animation: vtEntree 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) 0.05s both; }
+@keyframes vtSortie { to { opacity: 0; transform: scale(0.985); } }
+@keyframes vtEntree { from { opacity: 0; transform: translateY(14px); } }
+/* Les barres changent de contenu (onglet actif) sans glisser : simple fondu croisé, rapide */
+::view-transition-group(topbar), ::view-transition-group(bottomnav) { animation-duration: 0.25s; }
+
+/* --- Onglet actif : la pastille glisse d'un onglet à l'autre --- */
+.topnav a, .bottomnav a { isolation: isolate; }
+.nav-pill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; }
+.topnav .nav-pill { view-transition-name: nav-pill-haut; }
+.bottomnav .nav-pill { view-transition-name: nav-pill-bas; }
+::view-transition-group(nav-pill-haut), ::view-transition-group(nav-pill-bas) {
+    animation-duration: 0.42s; animation-timing-function: cubic-bezier(0.3, 1.25, 0.4, 1); /* léger rebond */
+}
+
+/* --- Retour au toucher (mobile) et au clic --- */
+.topnav a, .bottomnav a { transition: background 0.25s, color 0.25s, transform 0.2s var(--ease); }
+.topnav a:active, .bottomnav a:active { transform: scale(0.93); }
+.notif { transition: background 0.2s, transform 0.2s var(--ease); }
+a.notif:active { transform: scale(0.98); }
+.dl-mini { transition: background 0.2s, color 0.2s, transform 0.2s var(--ease); }
+.dl-mini:active { transform: scale(0.88); }
+.add-btn:active { transform: scale(0.9); }
+.lien-plus:active, .dl-deconnexion button:active { opacity: 0.6; }
+@media (hover: hover) {
+    a.notif:hover .notif-visuel img { transform: scale(1.06); }
+    .notif-visuel img { transition: opacity 0.3s, transform 0.4s var(--ease); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* --- Chargement des affiches : reflet qui balaie la carte tant que l'image n'est pas là --- */
+    .poster:has(> img:not(.is-loaded))::before,
+    .notif-visuel:has(> img:not(.is-loaded))::before {
+        content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+        background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.07) 50%, transparent 70%);
+        transform: translateX(-100%);
+        animation: reflet 1.4s ease-in-out infinite;
+    }
+    .notif-visuel { position: relative; }
+
+    /* --- Arrivées : les lignes arrivent l'une après l'autre --- */
+    .notifs > li { animation: glisser 0.45s var(--ease) both; animation-delay: calc(var(--i, 0) * 35ms + 0.08s); }
+
+    /* --- Téléchargements : les blocs de la page apparaissent en cascade (pas les lignes,
+       qui sont redessinées toutes les 3 s) --- */
+    .dl > *, .dl-login > * { animation: glisser 0.45s var(--ease) both; }
+    .dl > :nth-child(2), .dl-login > :nth-child(2) { animation-delay: 0.05s; }
+    .dl > :nth-child(3), .dl-login > :nth-child(3) { animation-delay: 0.1s; }
+    .dl > :nth-child(n+4), .dl-login > :nth-child(n+4) { animation-delay: 0.15s; }
+
+    /* --- Pastille de notification : petit « pop » quand elle apparaît --- */
+    .nav-badge.is-nouveau { animation: badgePop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) 0.35s both; }
+
+    /* --- Feuilles : elles se referment en douceur au lieu de disparaître d'un coup
+       (Chrome/Edge récents ; ailleurs elles se ferment instantanément, comme avant) --- */
+    @supports (overlay: auto) {
+        .sheet, .sheet::backdrop {
+            transition: opacity 0.28s ease, translate 0.32s cubic-bezier(0.4, 0, 1, 1),
+                        display 0.32s allow-discrete, overlay 0.32s allow-discrete;
+        }
+        .sheet:not([open]) { translate: 0 100%; }
+        .sheet:not([open])::backdrop { opacity: 0; }
+        @media (min-width: 768px) {
+            .sheet:not([open]) { translate: 0 24px; opacity: 0; }
+        }
+    }
+}
+@keyframes reflet { to { transform: translateX(100%); } }
+@keyframes glisser { from { opacity: 0; transform: translateY(12px); } }
+@keyframes badgePop { from { opacity: 0; transform: scale(0.3); } }

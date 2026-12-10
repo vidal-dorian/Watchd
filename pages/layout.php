@@ -33,6 +33,11 @@ function nbNotifsBadge() {
     return nbNotificationsNonLues($pdo);
 }
 
+// Pastille de l'onglet actif : elle glisse d'un onglet à l'autre pendant la transition de page
+function pastilleNav($actif, $cle) {
+    if ($actif === $cle) echo '<span class="nav-pill" aria-hidden="true"></span>';
+}
+
 function badgeNotifs($nb) {
     if ($nb > 0) echo '<span class="nav-badge" aria-label="' . $nb . ' non lue' . ($nb > 1 ? 's' : '') . '">' . ($nb > 9 ? '9+' : $nb) . '</span>';
 }
@@ -73,6 +78,26 @@ function enTete($base, $titre, $actif, $opts = []) {
             del(k) { try { localStorage.removeItem(k); } catch {} },
         };
 
+        // Affiche liée à un lien vers une fiche : carte de la grille ou vignette d'une notification
+        function afficheDuLien(lien) {
+            return lien.closest('.card')?.querySelector('.poster') ?? lien.querySelector('.notif-visuel');
+        }
+
+        // Retour depuis la fiche : si la page a été rechargée (pas restaurée du cache), on retrouve
+        // la carte d'où on venait pour que l'affiche reprenne sa place en douceur.
+        addEventListener('pagereveal', e => {
+            if (!e.viewTransition || window.navigation?.activation?.navigationType !== 'traverse') return;
+            if (document.querySelector('.vt-poster')) return;
+            let href = null;
+            try { href = sessionStorage.getItem('vt-lien'); } catch {}
+            if (!href) return;
+            const lien = [...document.querySelectorAll('a[data-vt]')].find(a => a.getAttribute('href') === href);
+            const affiche = lien && afficheDuLien(lien);
+            if (!affiche) return;
+            const r = affiche.getBoundingClientRect();
+            if (r.bottom > 0 && r.top < innerHeight) affiche.classList.add('vt-poster');
+        });
+
         function toast(message, erreur = false) {
             let zone = document.getElementById('toasts');
             if (!zone) {
@@ -102,16 +127,16 @@ function enTete($base, $titre, $actif, $opts = []) {
     </a>
     <nav class="topnav" aria-label="Navigation principale">
         <a href="<?= $base ?>index.php" <?= $actif === 'collection' ? 'aria-current="page"' : '' ?>>
-            <i class="fas fa-film"></i> Collection
+            <?php pastilleNav($actif, 'collection') ?><i class="fas fa-film"></i> Collection
         </a>
         <a href="<?= $base ?>pages/recherche.php" <?= $actif === 'ajouter' ? 'aria-current="page"' : '' ?>>
-            <i class="fas fa-plus"></i> Ajouter
+            <?php pastilleNav($actif, 'ajouter') ?><i class="fas fa-plus"></i> Ajouter
         </a>
         <a href="<?= $base ?>pages/notifications.php" <?= $actif === 'arrivees' ? 'aria-current="page"' : '' ?>>
-            <i class="fas fa-bell"></i> Arrivées<?php badgeNotifs($nbNotifs) ?>
+            <?php pastilleNav($actif, 'arrivees') ?><i class="fas fa-bell"></i> Arrivées<?php badgeNotifs($nbNotifs) ?>
         </a>
         <a href="<?= $base ?>pages/telechargements.php" <?= $actif === 'telechargements' ? 'aria-current="page"' : '' ?>>
-            <i class="fas fa-download"></i> Téléchargements
+            <?php pastilleNav($actif, 'telechargements') ?><i class="fas fa-download"></i> Téléchargements
         </a>
     </nav>
 </header>
@@ -123,16 +148,16 @@ function piedDePage($base, $actif, $nav = true) {
 <?php if ($nav): ?>
 <nav class="bottomnav" aria-label="Navigation principale">
     <a href="<?= $base ?>index.php" <?= $actif === 'collection' ? 'aria-current="page"' : '' ?>>
-        <i class="fas fa-film"></i><span>Collection</span>
+        <?php pastilleNav($actif, 'collection') ?><i class="fas fa-film"></i><span>Collection</span>
     </a>
     <a href="<?= $base ?>pages/recherche.php" <?= $actif === 'ajouter' ? 'aria-current="page"' : '' ?>>
-        <i class="fas fa-plus"></i><span>Ajouter</span>
+        <?php pastilleNav($actif, 'ajouter') ?><i class="fas fa-plus"></i><span>Ajouter</span>
     </a>
     <a href="<?= $base ?>pages/notifications.php" <?= $actif === 'arrivees' ? 'aria-current="page"' : '' ?>>
-        <i class="fas fa-bell"></i><span>Arrivées</span><?php badgeNotifs($nbNotifs) ?>
+        <?php pastilleNav($actif, 'arrivees') ?><i class="fas fa-bell"></i><span>Arrivées</span><?php badgeNotifs($nbNotifs) ?>
     </a>
     <a href="<?= $base ?>pages/telechargements.php" class="nav-icone" aria-label="Téléchargements" <?= $actif === 'telechargements' ? 'aria-current="page"' : '' ?>>
-        <i class="fas fa-download"></i>
+        <?php pastilleNav($actif, 'telechargements') ?><i class="fas fa-download"></i>
     </a>
 </nav>
 <?php endif; ?>
@@ -160,12 +185,22 @@ function piedDePage($base, $actif, $nav = true) {
         addEventListener('scroll', majBarres, { passive: true });
         majBarres();
 
-        // L'affiche cliquée « s'envole » vers la fiche (View Transitions, navigateurs compatibles)
+        // La pastille de notification ne fait son « pop » que si le nombre a changé depuis la page précédente
+        const badges = document.querySelectorAll('.nav-badge');
+        const nbBadge = badges[0]?.textContent ?? '';
+        let nbAvant = null;
+        try { nbAvant = sessionStorage.getItem('nb-badge'); sessionStorage.setItem('nb-badge', nbBadge); } catch {}
+        if (nbBadge && nbBadge !== nbAvant) badges.forEach(b => b.classList.add('is-nouveau'));
+
+        // L'affiche cliquée « s'envole » vers la fiche (View Transitions, navigateurs compatibles).
+        // Un seul élément peut porter le nom à la fois, sinon le navigateur annule la transition.
         document.addEventListener('click', e => {
-            const lien = e.target.closest('a[data-vt]');
+            const lien = e.target.closest('a');
             if (!lien) return;
             document.querySelectorAll('.vt-poster').forEach(el => el.classList.remove('vt-poster'));
-            lien.closest('.card')?.querySelector('.poster')?.classList.add('vt-poster');
+            if (!lien.matches('[data-vt]')) return;
+            afficheDuLien(lien)?.classList.add('vt-poster');
+            try { sessionStorage.setItem('vt-lien', lien.getAttribute('href')); } catch {}
         });
     }
 </script>
