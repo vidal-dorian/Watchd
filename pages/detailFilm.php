@@ -83,6 +83,9 @@ $ts = $dateSortie ? strtotime($dateSortie) : false;
 $sortieLongue = $ts ? date('j', $ts) . ' ' . $mois[date('n', $ts) - 1] . ' ' . date('Y', $ts) : '';
 
 $images = ($poster ? "--poster: url('$poster');" : '') . ($backdrop ? "--backdrop: url('$backdrop');" : '');
+// Petite affiche (celle des cartes, déjà en cache) : affichée tout de suite sous la grande, qui charge ensuite
+$posterPetit = imageTmdb($api['poster_path'] ?? $local['poster_path'] ?? null);
+if ($posterPetit) $images .= "--poster-petit: url('$posterPetit');";
 
 // Visible seulement pour certains statuts (mis à jour en JS après une action)
 function si($statuts, $statut) {

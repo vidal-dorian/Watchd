@@ -85,6 +85,14 @@ function enTete($base, $titre, $actif, $opts = []) {
 
         // Retour depuis la fiche : si la page a été rechargée (pas restaurée du cache), on retrouve
         // la carte d'où on venait pour que l'affiche reprenne sa place en douceur.
+        // Pendant une transition, la carte est capturée sans ses pastilles (voir .vt-capture dans le CSS)
+        const racine = document.documentElement;
+        addEventListener('pageswap', e => { if (e.viewTransition) racine.classList.add('vt-capture'); });
+        addEventListener('pagereveal', e => {
+            racine.classList.toggle('vt-capture', !!e.viewTransition);
+            e.viewTransition?.finished.finally(() => racine.classList.remove('vt-capture'));
+        });
+
         addEventListener('pagereveal', e => {
             if (!e.viewTransition || window.navigation?.activation?.navigationType !== 'traverse') return;
             if (document.querySelector('.vt-poster')) return;
@@ -199,7 +207,11 @@ function piedDePage($base, $actif, $nav = true) {
             if (!lien) return;
             document.querySelectorAll('.vt-poster').forEach(el => el.classList.remove('vt-poster'));
             if (!lien.matches('[data-vt]')) return;
-            afficheDuLien(lien)?.classList.add('vt-poster');
+            const affiche = afficheDuLien(lien);
+            affiche?.classList.add('vt-poster');
+            // On commence à charger la grande affiche de la fiche pendant que le serveur répond
+            const img = affiche?.querySelector('img');
+            if (img?.src.includes('/w342/')) new Image().src = img.src.replace('/w342/', '/w780/');
             try { sessionStorage.setItem('vt-lien', lien.getAttribute('href')); } catch {}
         });
     }
