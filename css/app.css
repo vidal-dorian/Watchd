@@ -682,3 +682,70 @@ a.notif:hover { background: var(--surface-2); }
     .bottomnav a { padding: 0 16px; gap: 7px; }
     .bottomnav .nav-badge { left: 25px; }
 }
+
+/* ---------- TÉLÉCHARGEMENTS (JDownloader sur le NAS) ---------- */
+/* Mobile : le 4e onglet n'a que son icône pour que la barre tienne sur 360 px */
+.bottomnav a.nav-icone { padding: 0 16px; }
+.dl, .dl-login { display: grid; gap: 14px; padding: 12px var(--gutter) 120px; width: 100%; max-width: calc(820px + 2 * var(--gutter)); }
+.dl-carte { padding: 14px; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+.dl input[type="text"], .dl textarea, .dl-login input {
+    width: 100%; padding: 12px 14px; border-radius: 10px; border: 0; font: inherit; font-size: 0.95rem;
+    color: var(--text); background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border);
+}
+.dl textarea { resize: vertical; min-height: 84px; font-family: ui-monospace, monospace; font-size: 0.85rem; }
+.dl input:focus, .dl textarea:focus, .dl-login input:focus { outline: none; box-shadow: inset 0 0 0 1px var(--border-strong), 0 0 0 3px rgba(255, 77, 90, 0.25); }
+.dl code, .empty code { font-family: ui-monospace, monospace; font-size: 0.85em; padding: 1px 5px; border-radius: 5px; background: var(--surface-3); color: var(--text); }
+
+.dl-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.dl-etat { display: flex; align-items: center; gap: 12px; font-weight: 700; }
+.dl-pastille { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 0.82rem; background: var(--surface-3); }
+.dl-pastille::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dl-pastille[data-etat="RUNNING"]::before { background: var(--green); box-shadow: 0 0 10px var(--green); }
+.dl-pastille[data-etat="PAUSE"]::before { background: var(--gold); }
+.dl-pastille[data-etat="OFFLINE"]::before { background: var(--accent); }
+.dl-vitesse { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.dl-boutons { display: flex; gap: 8px; }
+.dl-btn { height: 42px; padding: 0 16px; font-size: 0.85rem; gap: 8px; }
+.dl-btn[hidden] { display: none; }
+@media (max-width: 539px) { .dl-boutons .dl-btn span { display: none; } .dl-boutons .dl-btn { width: 42px; padding: 0; } }
+
+.dl-ajout { display: grid; gap: 10px; }
+.dl-ajout > label { font-weight: 700; font-size: 0.92rem; }
+.dl-ajout > label i { color: var(--accent-2); margin-right: 4px; }
+.dl-ajout small { color: var(--muted); font-weight: 500; margin-left: 6px; }
+.dl-ajout-bas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.dl-ajout-bas .btn { height: 46px; }
+.dl-case { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--muted); cursor: pointer; }
+.dl-case input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+.dl-titre { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 8px; }
+.dl-titre h2 { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
+.dl-titre small { color: var(--muted); font-weight: 600; margin-left: 6px; }
+.dl-liste { list-style: none; display: grid; gap: 8px; }
+.dl-ligne { display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+.dl-ligne.is-actif { box-shadow: inset 3px 0 0 var(--green), inset 0 0 0 1px var(--border); }
+.dl-ligne.is-pause { opacity: 0.7; }
+.dl-texte { display: grid; gap: 6px; min-width: 0; flex: 1; }
+.dl-texte strong { font-weight: 700; font-size: 0.92rem; line-height: 1.25; overflow-wrap: anywhere; }
+.dl-texte span { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.dl-texte .dl-ko { color: #ff8a92; }
+.dl-progression { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.dl-progression i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.6s var(--ease); }
+.dl-ligne.is-actif .dl-progression i { background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.dl-ligne.is-fini .dl-progression i { background: var(--green); }
+.dl-mini { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); background: var(--surface-3); transition: background 0.2s, color 0.2s; }
+.dl-mini:hover { color: var(--text); background: rgba(255, 255, 255, 0.16); }
+.dl-mini-danger:hover { background: rgba(229, 9, 20, 0.3); color: #ff8a92; }
+
+.dl-alerte { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--radius); background: rgba(229, 9, 20, 0.14); box-shadow: inset 0 0 0 1px rgba(229, 9, 20, 0.35); font-size: 0.9rem; color: #ffc2c6; }
+.dl-alerte[hidden] { display: none; }
+.dl-alerte i { font-size: 1.2rem; margin-top: 2px; color: var(--accent-2); }
+.dl-alerte strong { color: var(--text); margin-right: 4px; }
+
+.dl-login { max-width: calc(420px + 2 * var(--gutter)); text-align: center; justify-items: center; padding-top: 40px; }
+.dl-login > i { font-size: 2rem; opacity: 0.5; }
+.dl-login label { color: var(--muted); }
+.dl-erreur { color: #ff8a92; font-size: 0.9rem; }
+.dl-deconnexion { text-align: center; margin-top: 20px; }
+.dl-deconnexion button { color: var(--muted); font-size: 0.82rem; }
+.dl-deconnexion button:hover { color: var(--text); }
