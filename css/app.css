@@ -528,12 +528,27 @@ label.sheet-label { display: block; }
 }
 
 @media (max-width: 767px) {
-    /* Transition d'affiche : la carte cliquée s'agrandit jusqu'au fond de la fiche */
-    .vt-poster, .detail-bg { view-transition-name: poster; }
     /* La barre de recherche se cache quand on descend, revient quand on remonte */
     .toolbar.is-hidden { transform: translateY(-110%); }
 }
-::view-transition-group(poster) { animation-duration: 0.5s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* Transition d'affiche (mobile et PC) : la carte cliquée s'agrandit jusqu'à remplir l'écran de la fiche.
+   Par défaut le navigateur étire les captures : ici elles gardent leurs proportions (object-fit: cover)
+   et sont rognées par le cadre qui grandit, comme une vraie carte qui s'ouvre. */
+.vt-poster, .detail-bg { view-transition-name: poster; }
+::view-transition-group(poster) {
+    animation-duration: 0.6s; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    overflow: clip;
+}
+::view-transition-old(poster), ::view-transition-new(poster) {
+    width: 100%; height: 100%; object-fit: cover; object-position: center top;
+    animation-duration: 0.4s; animation-timing-function: ease;
+}
+/* Le dégradé et le texte de la fiche passent au-dessus de l'affiche qui grandit (sinon l'image brute
+   couvre tout l'écran puis le texte apparaît d'un coup à la fin) */
+.detail-shade { view-transition-name: detail-shade; }
+.detail-content { view-transition-name: detail-content; }
+.detail-back { view-transition-name: detail-back; }
+::view-transition-new(detail-shade) { animation: fondu 0.5s ease 0.1s both; }
 
 /* ================= TABLETTE / PC ================= */
 @media (min-width: 560px) {
