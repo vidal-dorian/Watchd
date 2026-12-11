@@ -3,6 +3,7 @@
 require_once __DIR__ . '/modele/connexionBd.php';
 require_once __DIR__ . '/pages/layout.php';
 require_once __DIR__ . '/modele/nas.php';
+require_once __DIR__ . '/modele/fiche.php';
 
 $sql = "SELECT T.*, s.nom AS saga_nom, s.poster_path AS saga_poster, s.backdrop_path AS saga_backdrop
         FROM (
@@ -63,7 +64,38 @@ $avecImage = array_filter($allFilms, fn($f) => $f['backdrop_path'] && $f['synops
 $aVoirAvecImage = array_filter($avecImage, fn($f) => $f['statut'] !== 'vu');
 $heros = count($aVoirAvecImage) >= 3 ? $aVoirAvecImage : $avecImage;
 shuffle($heros);
-$heros = array_slice($heros, 0, 5);
+$heros = array_slice($heros, 0, 6);
+
+// Logo du titre (comme sur la fiche) s'il est déjà en cache : jamais d'appel à TMDB ici,
+// la fiche préchargée le fournira à la prochaine ouverture
+function logoEnCache($type, $id) {
+    $fichier = cheminCacheFiche($type === 'tv' ? 'tv' : 'movie', $id);
+    if (!is_file($fichier)) return null;
+    $api = json_decode((string)@file_get_contents($fichier), true);
+    foreach (['fr', 'en', null] as $langue) {
+        foreach ($api['images']['logos'] ?? [] as $l) {
+            if ($langue === null || ($l['iso_639_1'] ?? '') === $langue) return $l['file_path'];
+        }
+    }
+    return null;
+}
+
+// Rangées façon app TV : quelques sélections qui défilent à l'horizontale au-dessus de la collection
+$rangees = [];
+$enCours = array_values(array_filter($allFilms, fn($f) => $f['statut'] === 'en_cours'));
+if ($enCours) $rangees[] = ['id' => 'reprendre', 'titre' => 'Reprendre', 'filtre' => 'encours', 'films' => $enCours];
+$aVoir = array_values(array_filter($allFilms, fn($f) => $f['statut'] === 'a_voir'));
+if (count($aVoir) >= 3) $rangees[] = ['id' => 'recents', 'titre' => 'Ajoutés récemment', 'filtre' => 'avoir', 'films' => array_slice($aVoir, 0, 20)];
+$mieuxNotes = array_filter($aVoir, fn($f) => (float)$f['note_tmdb'] >= 7);
+usort($mieuxNotes, fn($a, $b) => (float)$b['note_tmdb'] <=> (float)$a['note_tmdb']);
+if (count($mieuxNotes) >= 4) $rangees[] = ['id' => 'notes', 'titre' => 'Les mieux notés à voir', 'filtre' => 'avoir', 'films' => array_slice($mieuxNotes, 0, 20)];
+// Genre le plus présent dans ce qui reste à voir
+$parGenre = [];
+foreach ($aVoir as $f) foreach (array_filter(array_map('trim', explode(',', $f['genres'] ?? ''))) as $g) $parGenre[$g][] = $f;
+uasort($parGenre, fn($a, $b) => count($b) <=> count($a));
+foreach (array_slice($parGenre, 0, 1, true) as $g => $films) {
+    if (count($films) >= 4) $rangees[] = ['id' => 'genre', 'titre' => $g, 'genre' => mb_strtolower($g), 'films' => array_slice($films, 0, 20)];
+}
 
 // Attributs utilisés par le filtre JS
 function attrsFiltre($titres, $genres, $duree, $aVoir, $vus, $type = 'movie', $enCours = false) {
@@ -75,6 +107,30 @@ function attrsFiltre($titres, $genres, $duree, $aVoir, $vus, $type = 'movie', $e
 function longueur($f) {
     return $f['type'] === 'tv' ? saisonsFmt($f['saisons']) : dureeFmt($f['duree']);
 }
+
+function carteSaga($s) {
+    $nb = count($s['films']);
+    $aVoir = $vus = 0;
+    $genresSaga = [];
+    foreach ($s['films'] as $f) {
+        $f['statut'] === 'vu' ? $vus++ : $aVoir++;
+        $genresSaga = array_merge($genresSaga, array_map('trim', explode(',', $f['genres'] ?? '')));
+    }
+    $img = imageTmdb($s['poster_path']);
+    ?>
+    <button type="button" class="card is-saga<?= $aVoir ? '' : ' is-vu' ?>" data-saga="<?= (int)$s['id'] ?>"
+        <?= attrsFiltre(array_merge([$s['nom']], array_column($s['films'], 'titre')), implode(', ', array_unique(array_filter($genresSaga))), 0, $aVoir > 0, $vus > 0) ?>>
+        <div class="stack">
+            <div class="poster">
+                <?php if ($img): imgAffiche($img); else: ?><span class="poster-empty"><?= e($s['nom']) ?></span><?php endif; ?>
+                <span class="badge badge-saga"><i class="fas fa-layer-group"></i> <?= $nb ?></span>
+                <?php if (!$aVoir): ?><span class="badge badge-vu" title="Tous vus"><i class="fas fa-check"></i></span><?php endif; ?>
+            </div>
+        </div>
+        <div class="card-title"><?= e($s['nom']) ?></div>
+        <div class="card-meta">Saga · <?= $nb ?> films<?= $vus && $aVoir ? " · $vus vu" . ($vus > 1 ? 's' : '') : '' ?></div>
+    </button>
+<?php }
 
 function carteFilm($f) {
     $vu = $f['statut'] === 'vu';
@@ -106,26 +162,41 @@ enTete('', 'Watchd', 'collection', [
 ?>
 
 <?php if ($heros): ?>
-    <section class="hero" aria-label="À l'affiche">
-        <?php foreach ($heros as $i => $h): ?>
-            <?php $meta = array_filter([annee($h['date_sortie']), longueur($h), str_replace(',', ' ·', $h['genres'] ?? '')]); ?>
-            <article class="hero-slide<?= $i === 0 ? ' is-active' : '' ?>" data-ambiance="<?= e(imageTmdb($h['backdrop_path'], 'w300')) ?>">
-                <div class="hero-bg" style="--img: url('<?= e(imageTmdb($h['backdrop_path'], 'w1280')) ?>')"></div>
-                <div class="hero-content">
-                    <p class="eyebrow"><?= $h['type'] === 'tv' ? 'Série · ' : '' ?><?= ['a_voir' => 'À voir ce soir', 'en_cours' => 'Saison ' . (int)$h['saison'] . ' en cours', 'vu' => 'Déjà vu, à revoir'][$h['statut']] ?></p>
-                    <h2 class="hero-title"><?= e($h['titre']) ?></h2>
-                    <p class="hero-meta">
-                        <?php if (noteFmt($h['note_tmdb'])): ?><span class="pill pill-note"><i class="fas fa-star"></i> <?= noteFmt($h['note_tmdb']) ?></span><?php endif; ?>
-                        <span><?= e(implode('  ·  ', $meta)) ?></span>
-                    </p>
-                    <p class="hero-desc"><?= e($h['synopsis']) ?></p>
-                    <a href="pages/detailFilm.php?id=<?= (int)$h['tmdb_id'] ?>&amp;type=<?= $h['type'] ?>" class="btn btn-primary" data-vt>
-                        <i class="fas fa-play"></i> Voir la fiche
-                    </a>
-                </div>
-            </article>
-        <?php endforeach; ?>
+    <section class="hero<?= count($heros) > 1 ? ' is-carrousel' : '' ?>" id="hero" aria-roledescription="carrousel" aria-label="À l'affiche">
+        <div class="hero-scene" id="heroScene">
+            <?php foreach ($heros as $i => $h): ?>
+                <?php
+                $meta = array_filter([annee($h['date_sortie']), longueur($h), str_replace(',', ' ·', $h['genres'] ?? '')]);
+                $logo = logoEnCache($h['type'], $h['tmdb_id']);
+                $lien = 'pages/detailFilm.php?id=' . (int)$h['tmdb_id'] . '&type=' . $h['type'];
+                ?>
+                <article class="hero-slide<?= $i === 0 ? ' is-active' : '' ?>" aria-roledescription="diapositive" aria-label="<?= $i + 1 ?> sur <?= count($heros) ?>"
+                         data-ambiance="<?= e(imageTmdb($h['backdrop_path'], 'w300')) ?>">
+                    <div class="hero-bg"><div class="hero-img" style="--img: url('<?= e(imageTmdb($h['backdrop_path'], 'w1280')) ?>')"></div></div>
+                    <div class="hero-content">
+                        <p class="eyebrow"><?= $h['type'] === 'tv' ? 'Série · ' : '' ?><?= ['a_voir' => 'À voir ce soir', 'en_cours' => 'Saison ' . (int)$h['saison'] . ' en cours', 'vu' => 'Déjà vu, à revoir'][$h['statut']] ?></p>
+                        <?php if ($logo): ?>
+                            <h2 class="hero-titre-logo"><img src="<?= e(imageTmdb($logo, 'w500')) ?>" alt="<?= e($h['titre']) ?>" class="hero-logo" decoding="async"></h2>
+                        <?php else: ?>
+                            <h2 class="hero-title"><?= e($h['titre']) ?></h2>
+                        <?php endif; ?>
+                        <p class="hero-meta">
+                            <?php if (noteFmt($h['note_tmdb'])): ?><span class="pill pill-note"><i class="fas fa-star"></i> <?= noteFmt($h['note_tmdb']) ?></span><?php endif; ?>
+                            <span><?= e(implode('  ·  ', $meta)) ?></span>
+                        </p>
+                        <p class="hero-desc"><?= e($h['synopsis']) ?></p>
+                        <div class="hero-actions">
+                            <a href="<?= e($lien) ?>" class="btn btn-primary hero-voir" data-vt draggable="false">
+                                <i class="fas fa-play"></i> Voir la fiche
+                            </a>
+                        </div>
+                    </div>
+                </article>
+            <?php endforeach; ?>
+        </div>
         <?php if (count($heros) > 1): ?>
+            <button type="button" class="hero-fleche hero-prec" aria-label="Film précédent"><i class="fas fa-chevron-left"></i></button>
+            <button type="button" class="hero-fleche hero-suiv" aria-label="Film suivant"><i class="fas fa-chevron-right"></i></button>
             <div class="hero-dots">
                 <?php foreach ($heros as $i => $h): ?>
                     <button type="button" class="hero-dot<?= $i === 0 ? ' is-active' : '' ?>" aria-label="Film <?= $i + 1 ?>"></button>
@@ -143,9 +214,38 @@ enTete('', 'Watchd', 'collection', [
         <a href="pages/recherche.php" class="btn btn-primary"><i class="fas fa-plus"></i> Ajouter</a>
     </div>
 <?php else: ?>
+    <?php foreach ($rangees as $r): ?>
+        <section class="rangee" id="rangee-<?= $r['id'] ?>" aria-labelledby="titre-<?= $r['id'] ?>">
+            <h2 class="rangee-titre" id="titre-<?= $r['id'] ?>">
+                <button type="button" class="rangee-tout"<?= isset($r['filtre']) ? ' data-statut="' . $r['filtre'] . '"' : '' ?><?= isset($r['genre']) ? ' data-genre="' . e($r['genre']) . '"' : '' ?>>
+                    <?= e($r['titre']) ?> <i class="fas fa-chevron-right"></i>
+                </button>
+            </h2>
+            <div class="rangee-piste">
+                <?php foreach ($r['films'] as $f) carteFilm($f); ?>
+            </div>
+            <button type="button" class="rangee-fleche rangee-prec" aria-label="Défiler à gauche" tabindex="-1"><i class="fas fa-chevron-left"></i></button>
+            <button type="button" class="rangee-fleche rangee-suiv" aria-label="Défiler à droite" tabindex="-1"><i class="fas fa-chevron-right"></i></button>
+        </section>
+        <?php if ($r['id'] === 'recents' && count($sagas) >= 2): ?>
+            <section class="rangee" id="rangee-sagas" aria-labelledby="titre-sagas">
+                <h2 class="rangee-titre" id="titre-sagas"><span>Sagas</span></h2>
+                <div class="rangee-piste">
+                    <?php foreach ($sagas as $sg) carteSaga($sg); ?>
+                </div>
+                <button type="button" class="rangee-fleche rangee-prec" aria-label="Défiler à gauche" tabindex="-1"><i class="fas fa-chevron-left"></i></button>
+                <button type="button" class="rangee-fleche rangee-suiv" aria-label="Défiler à droite" tabindex="-1"><i class="fas fa-chevron-right"></i></button>
+            </section>
+        <?php endif; ?>
+    <?php endforeach; ?>
+
     <section class="intro<?= $heros ? ' has-hero' : '' ?>">
         <p class="eyebrow">Ma collection</p>
-        <h1 class="intro-title"><span class="ligne"><span>On regarde quoi</span></span><span class="ligne"><span>ce soir ?</span></span></h1>
+        <?php if ($heros): ?>
+            <h1 class="intro-title intro-title-court" id="collection"><span class="ligne"><span>Tout ce que j'ai</span></span></h1>
+        <?php else: ?>
+            <h1 class="intro-title"><span class="ligne"><span>On regarde quoi</span></span><span class="ligne"><span>ce soir ?</span></span></h1>
+        <?php endif; ?>
         <div class="intro-stats">
             <span class="stat"><i class="fas fa-bookmark"></i><b><?= $nbAVoir ?></b> à voir</span>
             <?php if ($nbEnCours): ?><span class="stat"><i class="fas fa-play"></i><b><?= $nbEnCours ?></b> en cours</span><?php endif; ?>
@@ -186,29 +286,7 @@ enTete('', 'Watchd', 'collection', [
     <div class="grid" id="grille">
         <?php foreach ($affichage as $item): ?>
             <?php if (isset($item['film'])): carteFilm($item['film']); continue; endif; ?>
-            <?php
-            $s = $sagas[$item['saga']];
-            $nb = count($s['films']);
-            $aVoir = $vus = 0;
-            $genresSaga = [];
-            foreach ($s['films'] as $f) {
-                $f['statut'] === 'vu' ? $vus++ : $aVoir++;
-                $genresSaga = array_merge($genresSaga, array_map('trim', explode(',', $f['genres'] ?? '')));
-            }
-            $img = imageTmdb($s['poster_path']);
-            ?>
-            <button type="button" class="card is-saga<?= $aVoir ? '' : ' is-vu' ?>" data-saga="<?= (int)$s['id'] ?>"
-                <?= attrsFiltre(array_merge([$s['nom']], array_column($s['films'], 'titre')), implode(', ', array_unique(array_filter($genresSaga))), 0, $aVoir > 0, $vus > 0) ?>>
-                <div class="stack">
-                    <div class="poster">
-                        <?php if ($img): imgAffiche($img); else: ?><span class="poster-empty"><?= e($s['nom']) ?></span><?php endif; ?>
-                        <span class="badge badge-saga"><i class="fas fa-layer-group"></i> <?= $nb ?></span>
-                        <?php if (!$aVoir): ?><span class="badge badge-vu" title="Tous vus"><i class="fas fa-check"></i></span><?php endif; ?>
-                    </div>
-                </div>
-                <div class="card-title"><?= e($s['nom']) ?></div>
-                <div class="card-meta">Saga · <?= $nb ?> films<?= $vus && $aVoir ? " · $vus vu" . ($vus > 1 ? 's' : '') : '' ?></div>
-            </button>
+            <?php carteSaga($sagas[$item['saga']]); ?>
         <?php endforeach; ?>
     </div>
 
@@ -355,23 +433,163 @@ enTete('', 'Watchd', 'collection', [
         sagaDialog.addEventListener('click', e => { if (e.target === sagaDialog) sagaDialog.close(); });
         sagaDialog.addEventListener('close', () => store.del('watchd_saga'));
 
-        // Hero : carrousel, la barre de progression active déclenche le film suivant
+        // ---------- Carrousel façon app TV ----------
+        // pos = film affiché (décimal pendant un glissement). Chaque diapositive se place selon sa distance
+        // à pos, en boucle ; son image glisse moitié moins vite (parallaxe). La barre de progression
+        // du point actif déclenche le film suivant, et se met en pause au survol, au doigt ou hors écran.
+        const hero = document.getElementById('hero');
         const slides = [...document.querySelectorAll('.hero-slide')];
         const dots = [...document.querySelectorAll('.hero-dot')];
         const ambiance = document.getElementById('ambiance');
-        let courant = 0;
-        function montrer(i) {
-            slides[courant].classList.remove('is-active');
-            dots[courant].classList.remove('is-active');
-            courant = (i + slides.length) % slides.length;
-            slides[courant].classList.add('is-active');
-            dots[courant].classList.add('is-active');
-            if (ambiance) ambiance.style.backgroundImage = `url("${slides[courant].dataset.ambiance}")`;
+        const n = slides.length;
+        let pos = 0, courant = 0, anim = null, texteVisible = 1;
+        const boucle = d => ((d % n) + n + n / 2) % n - n / 2; // distance la plus courte, entre -n/2 et n/2
+        const contenus = slides.map(s => s.querySelector('.hero-content'));
+        const images = slides.map(s => s.querySelector('.hero-img'));
+        function placer() {
+            slides.forEach((s, i) => {
+                const d = n > 1 ? boucle(i - pos) : 0, ad = Math.abs(d);
+                s.classList.toggle('is-proche', ad < 1);
+                if (ad >= 1) return;
+                s.style.translate = `${(d * 100).toFixed(3)}% 0`;
+                images[i].style.translate = `${(-d * 50).toFixed(3)}% 0`;
+                contenus[i].style.opacity = (Math.max(0, 1 - ad * 2.2) * texteVisible).toFixed(3);
+                contenus[i].style.translate = `${(-d * 18).toFixed(2)}% 0`;
+            });
         }
-        dots.forEach((d, i) => {
-            d.addEventListener('click', () => montrer(i));
-            d.addEventListener('animationend', () => montrer(i + 1));
+        function activer(i) {
+            i = ((i % n) + n) % n;
+            if (i === courant) return;
+            slides[courant].classList.remove('is-active');
+            dots[courant]?.classList.remove('is-active');
+            courant = i;
+            hero.classList.add('a-bouge'); // l'entrée de la page ne se rejoue plus
+            const s = slides[courant];
+            s.classList.add('is-active');
+            s.classList.remove('vient-darriver'); void s.offsetWidth; s.classList.add('vient-darriver');
+            dots[courant]?.classList.add('is-active');
+            if (ambiance) ambiance.style.backgroundImage = `url("${s.dataset.ambiance}")`;
+        }
+        // Glissement vers une cible : décélération longue (courbe des transitions d'Apple TV)
+        function allerA(cible, duree = 900) {
+            cancelAnimationFrame(anim);
+            activer(Math.round(cible));
+            if (calme) { pos = cible; placer(); return; }
+            const depart = pos, t0 = performance.now();
+            const pas = t => {
+                const k = Math.min(1, (t - t0) / duree);
+                const e = 1 - Math.pow(1 - k, 4);
+                pos = depart + (cible - depart) * e;
+                placer();
+                if (k < 1) anim = requestAnimationFrame(pas);
+                else { pos = ((Math.round(cible) % n) + n) % n; placer(); }
+            };
+            anim = requestAnimationFrame(pas);
+        }
+        const suivant = () => allerA(Math.round(pos) + 1);
+        const precedent = () => allerA(Math.round(pos) - 1);
+
+        if (hero && n > 1) {
+            placer();
+            dots.forEach((d, i) => {
+                d.addEventListener('click', () => allerA(Math.round(pos) + boucle(i - Math.round(pos))));
+                d.addEventListener('animationend', e => { if (e.animationName === 'progression') suivant(); });
+            });
+            hero.querySelector('.hero-prec').addEventListener('click', precedent);
+            hero.querySelector('.hero-suiv').addEventListener('click', suivant);
+            hero.addEventListener('keydown', e => {
+                if (e.key === 'ArrowRight') suivant();
+                if (e.key === 'ArrowLeft') precedent();
+            });
+            // Glisser au doigt (ou à la souris) : l'image suit, un geste vif suffit pour changer de film
+            let depart = null, finGlisse = 0;
+            // Un clic juste après un glissement n'ouvre pas la fiche
+            hero.addEventListener('click', ev => {
+                if (performance.now() - finGlisse < 350) { ev.preventDefault(); ev.stopPropagation(); }
+            }, { capture: true });
+            hero.addEventListener('pointerdown', e => {
+                if (e.button !== 0) return;
+                depart = { x: e.clientX, y: e.clientY, pos, t: performance.now(), glisse: false, id: e.pointerId };
+            });
+            hero.addEventListener('pointermove', e => {
+                if (!depart || e.pointerId !== depart.id) return;
+                const dx = e.clientX - depart.x, dy = e.clientY - depart.y;
+                if (!depart.glisse) {
+                    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { depart = null; return; } // on fait défiler la page
+                    if (Math.abs(dx) < 8) return;
+                    depart.glisse = true;
+                    cancelAnimationFrame(anim);
+                    depart.pos = pos;
+                    depart.x = e.clientX;
+                    hero.classList.add('is-tenu');
+                    hero.setPointerCapture(e.pointerId);
+                }
+                pos = depart.pos - (e.clientX - depart.x) / hero.clientWidth;
+                placer();
+                depart.vx = (e.clientX - (depart.dernierX ?? e.clientX)) / Math.max(1, performance.now() - (depart.dernierT ?? 0));
+                depart.dernierX = e.clientX; depart.dernierT = performance.now();
+            });
+            const lacher = () => {
+                if (!depart) return;
+                const d = depart; depart = null;
+                hero.classList.remove('is-tenu');
+                if (!d.glisse) return;
+                finGlisse = performance.now();
+                const vite = Math.abs(d.vx ?? 0) > 0.35;
+                let cible = vite ? (d.vx < 0 ? Math.floor(pos) + 1 : Math.ceil(pos) - 1) : Math.round(pos);
+                if (Math.abs(cible - d.pos) > 1) cible = d.pos + Math.sign(cible - d.pos);
+                allerA(cible, 650);
+            };
+            hero.addEventListener('pointerup', lacher);
+            hero.addEventListener('pointercancel', lacher);
+            // Sur PC, le survol met le défilement automatique en pause
+            hero.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hero.classList.add('is-tenu'); });
+            hero.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hero.classList.remove('is-tenu'); });
+        }
+
+        // Défilement de la page : le carrousel recule plus lentement que le contenu et s'efface
+        if (hero) {
+            const scene = document.getElementById('heroScene');
+            let prevu = false;
+            const surDefilement = () => {
+                prevu = false;
+                const h = hero.offsetHeight, y = Math.min(scrollY, h);
+                if (!calme) scene.style.translate = `0 ${(y * 0.42).toFixed(1)}px`;
+                scene.style.opacity = (1 - Math.min(0.9, y / h * 1.1)).toFixed(3);
+                // Le texte s'efface avant que les rangées ne passent dessus
+                texteVisible = Math.max(0, 1 - y / (h * 0.32));
+                placer();
+                hero.classList.toggle('is-pause', y > h * 0.55 || document.hidden);
+            };
+            addEventListener('scroll', () => { if (!prevu) { prevu = true; requestAnimationFrame(surDefilement); } }, { passive: true });
+            document.addEventListener('visibilitychange', surDefilement);
+            surDefilement();
+        }
+
+        // ---------- Rangées ----------
+        document.querySelectorAll('.rangee').forEach((r, i) => {
+            r.style.setProperty('--r', i);
+            const piste = r.querySelector('.rangee-piste');
+            const prec = r.querySelector('.rangee-prec'), suiv = r.querySelector('.rangee-suiv');
+            const maj = () => {
+                prec.disabled = piste.scrollLeft < 8;
+                suiv.disabled = piste.scrollLeft > piste.scrollWidth - piste.clientWidth - 8;
+            };
+            const page = sens => piste.scrollBy({ left: sens * piste.clientWidth * 0.8, behavior: calme ? 'auto' : 'smooth' });
+            prec.addEventListener('click', () => page(-1));
+            suiv.addEventListener('click', () => page(1));
+            piste.addEventListener('scroll', maj, { passive: true });
+            maj();
         });
+        // Le titre d'une rangée mène à la collection filtrée
+        document.querySelectorAll('.rangee-tout').forEach(b => b.addEventListener('click', () => {
+            Object.assign(st, { q: '', type: 'tout', duree: '', genre: '', statut: b.dataset.statut || 'tout' });
+            if (b.dataset.genre) st.genre = b.dataset.genre;
+            inputQ.value = '';
+            appliquer();
+            document.getElementById('collection')?.scrollIntoView({ behavior: calme ? 'auto' : 'smooth', block: 'start' });
+        }));
+        document.querySelectorAll('.rangee [data-saga]').forEach(b => b.addEventListener('click', () => ouvrirSaga(b.dataset.saga)));
 
         // Mémoire du scroll : sauvegardé en ouvrant une fiche, restauré au retour
         document.addEventListener('click', e => {

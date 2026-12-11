@@ -148,7 +148,11 @@ function enTete($base, $titre, $actif, $opts = []) {
             let href = null;
             try { href = sessionStorage.getItem('vt-lien'); } catch {}
             if (!href) return;
-            const lien = [...document.querySelectorAll('a[data-vt]')].find(a => a.getAttribute('href') === href);
+            // Le même film peut être dans une rangée et dans la grille : on reprend celui d'où l'on venait
+            let zone = null;
+            try { zone = document.getElementById(sessionStorage.getItem('vt-zone') || ''); } catch {}
+            const trouver = racineRecherche => [...racineRecherche.querySelectorAll('a[data-vt]')].find(a => a.getAttribute('href') === href);
+            const lien = (zone && trouver(zone)) || trouver(document);
             const affiche = lien && afficheDuLien(lien);
             if (!affiche) return;
             const r = affiche.getBoundingClientRect();
@@ -383,6 +387,7 @@ function piedDePage($base, $actif, $nav = true) {
             if (img?.src.includes('/w342/')) new Image().src = img.src.replace('/w342/', '/w780/');
             try {
                 sessionStorage.setItem('vt-lien', lien.getAttribute('href'));
+                sessionStorage.setItem('vt-zone', lien.closest('.rangee, #grille, .hero')?.id ?? '');
                 if (affiche) sessionStorage.setItem('vt-plongee', JSON.stringify({ ...plongee(affiche.getBoundingClientRect()), t: Date.now() }));
             } catch {}
         });
