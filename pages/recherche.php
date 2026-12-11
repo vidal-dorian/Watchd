@@ -119,6 +119,7 @@ enTete('../', 'Ajouter - Watchd', 'ajouter', ['ambiance' => $ambiance]);
             zone.innerHTML = new DOMParser().parseFromString(html, 'text/html').getElementById('resultats').innerHTML;
             history.replaceState(null, '', url);
             vague(zone.querySelectorAll('.grid > .card'));
+            prechargerFiches(liensVisibles(zone));
         } catch (e) {
             if (e.name === 'AbortError') return;
             toast('Recherche impossible', true);

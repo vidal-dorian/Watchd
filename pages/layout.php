@@ -49,7 +49,8 @@ function imgAffiche($url, $alt = '') { ?>
 
 // $base : chemin vers la racine ('' depuis index.php, '../' depuis pages/)
 // $actif : 'collection' | 'ajouter' | 'arrivees' | 'telechargements' | null
-// $opts : 'classe' (classe du body), 'ambiance' (image du halo de fond), 'barre' (afficher la barre du haut)
+// $opts : 'classe' (classe du body), 'ambiance' (image du halo de fond), 'barre' (afficher la barre du haut),
+//         'precharger' (liste de [url, media] d'images à télécharger en priorité)
 function enTete($base, $titre, $actif, $opts = []) {
     $nbNotifs = nbNotifsBadge(); ?>
 <!DOCTYPE html>
@@ -66,6 +67,9 @@ function enTete($base, $titre, $actif, $opts = []) {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://image.tmdb.org">
+<?php foreach ($opts['precharger'] ?? [] as [$href, $media]): // grandes images à télécharger dès le début ?>
+    <link rel="preload" as="image" href="<?= e($href) ?>"<?= $media ? ' media="' . e($media) . '"' : '' ?> fetchpriority="high">
+<?php endforeach; ?>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- ?v= change à chaque modification du CSS : Cloudflare et le navigateur ne servent jamais une vieille version -->
@@ -86,6 +90,7 @@ function enTete($base, $titre, $actif, $opts = []) {
         }
 
         const racine = document.documentElement;
+        const RACINE = '<?= $base ?>'; // chemin vers la racine du site depuis cette page
         const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
         // Retour arrière : la page ne rejoue pas ses animations d'entrée
         if (performance.getEntriesByType?.('navigation')[0]?.type === 'back_forward') racine.classList.add('is-retour');
@@ -144,6 +149,29 @@ function enTete($base, $titre, $actif, $opts = []) {
             });
             setTimeout(() => items.forEach(([c]) => c.vague === jeton && c.classList.remove('en-vague')), (fin + 1.2) * 1000);
         }
+        // Préchargement : le serveur met en cache le détail TMDB des fiches qu'on va sans doute ouvrir,
+        // pour qu'elles s'ouvrent (et que l'animation démarre) sans attendre TMDB
+        const fichesDemandees = new Set();
+        function prechargerFiches(liens) {
+            const f = [];
+            for (const a of liens) {
+                const u = new URL(a.href, location.href);
+                if (!u.pathname.endsWith('detailFilm.php')) continue;
+                const cle = (u.searchParams.get('type') === 'tv' ? 'tv' : 'movie') + ':' + (+u.searchParams.get('id'));
+                if (fichesDemandees.has(cle) || f.length >= 12) continue;
+                fichesDemandees.add(cle);
+                f.push(cle);
+            }
+            if (f.length) fetch(RACINE + 'modele/prechargerFiches.php?f=' + f.join(',')).catch(() => {});
+        }
+        // Liens vers une fiche visibles à l'écran
+        function liensVisibles(racineLiens = document) {
+            return [...racineLiens.querySelectorAll('a[data-vt]')].filter(a => {
+                const r = a.getBoundingClientRect();
+                return r.width && r.bottom > 0 && r.top < innerHeight;
+            });
+        }
+
         // L'affiche ajoutée s'envole vers l'onglet Collection
         function envoler(source) {
             if (calme || !source) return;
@@ -306,6 +334,14 @@ function piedDePage($base, $actif, $nav = true) {
 
     const baseEntree = racine.classList.contains('avec-generique') ? 0.95 : 0;
     if (!racine.classList.contains('is-retour')) vague(document.querySelectorAll('#grille > .card, #resultats .grid > .card'), baseEntree);
+
+    // Fiches visibles préchargées une fois la page posée ; sur PC, aussi celle qu'on survole
+    (window.requestIdleCallback ?? (f => setTimeout(f, 800)))(() => prechargerFiches(liensVisibles()), { timeout: 2000 });
+    document.addEventListener('pointerover', e => {
+        if (e.pointerType !== 'mouse') return;
+        const lien = e.target.closest?.('a[data-vt]') ?? e.target.closest?.('.card')?.querySelector('a[data-vt]');
+        if (lien) prechargerFiches([lien]);
+    }, { passive: true });
 
     // PC : l'affiche survolée s'incline vers la souris, avec un reflet de lumière (façon écran d'accueil Apple TV)
     if (!calme && matchMedia('(hover: hover) and (pointer: fine)').matches) {

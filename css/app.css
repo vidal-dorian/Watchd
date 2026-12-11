@@ -537,7 +537,7 @@ label.sheet-label { display: block; }
     overflow: clip; border-radius: var(--radius);
     animation: coinsFermer 0.55s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
-html:has(> body.page-detail)::view-transition-image-pair(poster) { animation-name: coinsOuvrir; }
+html:not(.vt-statut):has(> body.page-detail)::view-transition-image-pair(poster) { animation-name: coinsOuvrir; }
 ::view-transition-old(poster), ::view-transition-new(poster) {
     width: 100%; height: 100%; object-fit: cover; object-position: center;
     mix-blend-mode: normal;
@@ -562,6 +562,11 @@ html:has(> body.page-detail)::view-transition-image-pair(poster) { animation-nam
 ::view-transition-new(detail-back) { animation: fondu 0.3s ease 0.3s both; }
 /* L'ambiance et le texte se dessinent eux-mêmes (animations de la page, plus bas) : pas de fondu en plus */
 ::view-transition-new(detail-fx), ::view-transition-new(detail-content) { animation: none; }
+/* Entrée dans une fiche : la page d'où l'on vient reste visible et recule derrière l'affiche qui grandit,
+   au lieu de laisser place tout de suite au fond noir de la fiche */
+html:not(.vt-statut):has(> body.page-detail)::view-transition-old(root) { animation: reculer 0.55s cubic-bezier(0.32, 0.72, 0, 1) both; }
+html:not(.vt-statut):has(> body.page-detail)::view-transition-new(root) { animation: fondu 0.2s ease 0.38s both; }
+@keyframes reculer { to { transform: scale(0.94); opacity: 0.35; } }
 
 /* Changement de statut sur la fiche (vu, ajouté…) : seul le texte change en fondu, rien d'autre ne bouge */
 html.vt-statut::view-transition-group(root), html.vt-statut::view-transition-group(poster),
@@ -895,8 +900,8 @@ a.notif:active { transform: scale(0.98); }
 .detail-fx { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; view-transition-name: detail-fx; }
 .fx-iris {
     position: absolute; inset: -50%;
-    background: radial-gradient(ellipse 40% 34% at 50% 46%, transparent 25%, rgba(0, 0, 0, 0.32) 62%, rgba(0, 0, 0, 0.8) 100%);
-    opacity: 0.6;
+    background: radial-gradient(ellipse 40% 34% at 50% 46%, transparent 30%, rgba(0, 0, 0, 0.3) 70%, rgba(0, 0, 0, 0.7) 100%);
+    opacity: 0.5;
 }
 .fx-glow {
     position: absolute; left: -30%; right: -30%; bottom: -35%; height: 85%;
@@ -923,25 +928,25 @@ a.notif:active { transform: scale(0.98); }
 @media (prefers-reduced-motion: no-preference) {
     /* La caméra avance dans l'image, puis respire lentement */
     .detail-bg {
-        animation: plonger 2.6s cubic-bezier(0.16, 0.84, 0.3, 1) both,
-                   respire 24s ease-in-out 2.6s infinite alternate;
+        animation: plonger 2.4s cubic-bezier(0.33, 0, 0.2, 1) 0.6s both,
+                   respire 24s ease-in-out 3s infinite alternate;
     }
     /* Reflet de projecteur qui traverse l'affiche une fois */
     .detail-bg::after {
         content: ''; position: absolute; inset: 0 -60%; pointer-events: none;
-        background: linear-gradient(100deg, transparent 42%, rgba(255, 244, 225, 0.55) 50%, transparent 58%);
-        mix-blend-mode: overlay;
-        animation: balayage 1.7s cubic-bezier(0.45, 0.05, 0.25, 1) 0.2s both;
+        background: linear-gradient(100deg, transparent 43%, rgba(255, 244, 225, 0.16) 50%, transparent 57%);
+        animation: balayage 1.6s cubic-bezier(0.45, 0.05, 0.25, 1) 0.45s both;
     }
     /* La salle s'éteint autour de l'affiche, puis s'ouvre */
-    .fx-iris { animation: iris 2s cubic-bezier(0.2, 0.7, 0.1, 1) both; }
+    .fx-iris { animation: fondu 1s ease 0.3s both; }
     .fx-glow { animation: lueur 1.8s ease 0.35s both, lueurVit 7s ease-in-out 2.2s infinite alternate; }
     .fx-dust { animation: fondu 2s ease 0.9s both; }
     .fx-dust i { animation: poussiere var(--d) linear var(--r) infinite; }
 
     /* Titre : le logo s'allume (flou -> net, surexposé -> normal) ; sans logo, les lettres montent une à une */
     .detail-content > h1 { animation: none; }
-    .detail-logo { transform-origin: left bottom; animation: logoAllume 1.4s cubic-bezier(0.2, 0.75, 0.2, 1) 0.3s both; }
+    .detail-logo { transform-origin: left bottom; opacity: 0; }
+    .detail-logo.is-loaded { opacity: 1; animation: logoAllume 1.1s cubic-bezier(0.2, 0.75, 0.2, 1) 0.3s backwards; }
     .lettre { animation: lettre 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(0.3s + min(var(--l) * 32ms, 0.7s)); }
 
     /* Le reste en cascade, une fois l'affiche posée */
@@ -966,10 +971,9 @@ a.notif:active { transform: scale(0.98); }
     .pill-avoir, .pill-encours, .pill-vu, .pill-perso, .pill-radarr { animation: pastillePop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
     .chips-note .chip[aria-pressed="true"] { animation: pastillePop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1); }
 }
-@keyframes plonger { from { transform: scale(1); } to { transform: scale(1.1); } }
-@keyframes respire { from { transform: scale(1.1); } to { transform: scale(1.17); } }
+@keyframes plonger { from { transform: scale(1); } to { transform: scale(1.08); } }
+@keyframes respire { from { transform: scale(1.08); } to { transform: scale(1.15); } }
 @keyframes balayage { from { transform: translateX(-60%); opacity: 1; } 75% { opacity: 1; } to { transform: translateX(60%); opacity: 0; } }
-@keyframes iris { from { opacity: 0.9; transform: scale(0.6); } to { opacity: 0.6; transform: scale(1); } }
 @keyframes lueur { from { opacity: 0; transform: translateY(18%) scale(0.85); } }
 @keyframes lueurVit { to { opacity: 0.32; transform: scale(1.08) translateX(4%); } }
 @keyframes poussiere {
@@ -977,11 +981,7 @@ a.notif:active { transform: scale(0.98); }
     20%, 75% { opacity: var(--o); }
     100% { opacity: 0; transform: translate3d(var(--dx), -28vh, 0); }
 }
-@keyframes logoAllume {
-    from { opacity: 0; transform: scale(1.12) translateY(6px); filter: blur(14px) brightness(2.6) drop-shadow(0 6px 24px rgba(0, 0, 0, 0)); }
-    55% { opacity: 1; filter: blur(0) brightness(1.35) drop-shadow(0 6px 24px rgba(0, 0, 0, 0.3)); }
-    to { opacity: 1; transform: none; filter: blur(0) brightness(1) drop-shadow(0 6px 24px rgba(0, 0, 0, 0.55)); }
-}
+@keyframes logoAllume { from { opacity: 0; transform: scale(1.1) translateY(8px); } }
 @keyframes lettre { from { opacity: 0; transform: translateY(0.5em) rotate(8deg) scale(0.85); } }
 @keyframes acteur { from { opacity: 0; transform: translateX(34px) scale(0.8); } }
 @keyframes eclatBouton { to { transform: translateX(120%); } }
@@ -1011,7 +1011,7 @@ a.notif:active { transform: scale(0.98); }
 @keyframes generiqueSort { to { opacity: 0; visibility: hidden; } }
 @keyframes generiqueZoom { 0% { transform: scale(0.94); } 62% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
 @keyframes generiqueLogo { from { opacity: 0; transform: scale(0.4) rotate(-20deg); } }
-@keyframes generiqueLettre { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } to { filter: blur(0); } }
+@keyframes generiqueLettre { from { opacity: 0; transform: translateY(14px); } }
 @keyframes faisceau { 0% { transform: scaleX(0); opacity: 1; } 65% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1.1); opacity: 0; } }
 
 /* --- Titres de page : chaque ligne monte derrière un cache --- */

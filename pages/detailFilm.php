@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../modele/connexionBd.php';
 require_once __DIR__ . '/layout.php';
 require_once __DIR__ . '/../modele/nas.php';
+require_once __DIR__ . '/../modele/fiche.php';
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$id) { header('Location: ../index.php'); exit; }
@@ -20,11 +21,7 @@ $stmt->execute([$id, $type]);
 $avis = $stmt->fetch() ?: [];
 $avis = ['note' => ($avis['note'] ?? null) ? (int)$avis['note'] : null, 'commentaire' => $avis['commentaire'] ?? ''];
 
-$url = "https://api.themoviedb.org/3/$type/$id?api_key=" . API_KEY
-    . "&language=fr-FR&append_to_response=credits,images,videos&include_image_language=fr,en,null&include_video_language=fr,en";
-$json = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 6]]));
-$api = $json ? json_decode($json, true) : [];
-if (isset($api['status_code'])) $api = [];
+$api = ficheTmdb($type, $id);
 
 if (!$api && !$local) {
     http_response_code(404);
@@ -143,7 +140,14 @@ function acteur($a, $avecRole, $n = 0) { ?>
     </div>
 <?php }
 
-enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-detail']);
+// Les grandes images sont en fond CSS (découvertes tard par le navigateur) : on les demande dès l'en-tête,
+// chacune seulement sur l'écran où elle sert (voir .detail-bg dans le CSS)
+$paysage = '(min-width: 768px) and (orientation: landscape)';
+$precharger = [];
+if ($poster) $precharger[] = [$poster, $backdrop ? "not all and $paysage" : null];
+if ($backdrop) $precharger[] = [$backdrop, $poster ? $paysage : null];
+if ($logo) $precharger[] = [imageTmdb($logo['file_path'], 'w500'), null];
+enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-detail', 'precharger' => $precharger]);
 ?>
 
     <main class="detail" id="detail" data-statut="<?= $statut ?>" style="<?= e($images) ?>"
@@ -165,7 +169,8 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
         <div class="detail-content">
             <h1>
                 <?php if ($logo): ?>
-                    <img src="<?= e(imageTmdb($logo['file_path'], 'w500')) ?>" alt="<?= e($titre) ?>" class="detail-logo">
+                    <img src="<?= e(imageTmdb($logo['file_path'], 'w500')) ?>" alt="<?= e($titre) ?>" class="detail-logo"
+                         onload="this.classList.add('is-loaded')" onerror="this.classList.add('is-loaded')">
                 <?php else: ?>
                     <?php titreAnime($titre); ?>
                 <?php endif; ?>
