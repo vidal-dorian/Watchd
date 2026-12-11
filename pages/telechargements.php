@@ -24,7 +24,7 @@ enTete('../', 'Téléchargements - Watchd', 'telechargements');
 
 <header class="page-head">
     <p class="eyebrow">NAS · JDownloader</p>
-    <h1 class="page-title">Téléchargements</h1>
+    <h1 class="page-title"><span class="ligne"><span>Téléchargements</span></span></h1>
 </header>
 
 <?php if (!accesConfigure() || !jdConfigure()): ?>

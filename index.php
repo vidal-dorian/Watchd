@@ -119,7 +119,7 @@ enTete('', 'Watchd', 'collection', [
                         <span><?= e(implode('  ·  ', $meta)) ?></span>
                     </p>
                     <p class="hero-desc"><?= e($h['synopsis']) ?></p>
-                    <a href="pages/detailFilm.php?id=<?= (int)$h['tmdb_id'] ?>&amp;type=<?= $h['type'] ?>" class="btn btn-primary">
+                    <a href="pages/detailFilm.php?id=<?= (int)$h['tmdb_id'] ?>&amp;type=<?= $h['type'] ?>" class="btn btn-primary" data-vt>
                         <i class="fas fa-play"></i> Voir la fiche
                     </a>
                 </div>
@@ -145,7 +145,7 @@ enTete('', 'Watchd', 'collection', [
 <?php else: ?>
     <section class="intro<?= $heros ? ' has-hero' : '' ?>">
         <p class="eyebrow">Ma collection</p>
-        <h1 class="intro-title">On regarde quoi<br>ce soir ?</h1>
+        <h1 class="intro-title"><span class="ligne"><span>On regarde quoi</span></span><span class="ligne"><span>ce soir ?</span></span></h1>
         <div class="intro-stats">
             <span class="stat"><i class="fas fa-bookmark"></i><b><?= $nbAVoir ?></b> à voir</span>
             <?php if ($nbEnCours): ?><span class="stat"><i class="fas fa-play"></i><b><?= $nbEnCours ?></b> en cours</span><?php endif; ?>
@@ -344,6 +344,7 @@ enTete('', 'Watchd', 'collection', [
             grille.replaceChildren(t.content.cloneNode(true));
             sagaDialog.showModal();
             grille.scrollTop = 0;
+            vague(grille.querySelectorAll('.card'), 0.15);
             requestAnimationFrame(() => requestAnimationFrame(() => barre.style.width = (d.vus / d.nb * 100) + '%'));
             store.set('watchd_saga', id);
         }

@@ -87,13 +87,52 @@ $images = ($poster ? "--poster: url('$poster');" : '') . ($backdrop ? "--backdro
 $posterPetit = imageTmdb($api['poster_path'] ?? $local['poster_path'] ?? null);
 if ($posterPetit) $images .= "--poster-petit: url('$posterPetit');";
 
+// Couleur d'ambiance de la fiche : celle du genre principal, affinée en JS avec la couleur de l'affiche
+$teintesGenre = [
+    'Action' => '#ff6a3d', 'Aventure' => '#ffb347', 'Action & Adventure' => '#ff8a3d', 'Animation' => '#4fc3ff',
+    'Comédie' => '#ffd23f', 'Crime' => '#d4463b', 'Documentaire' => '#9bd17a', 'Drame' => '#e8a87c',
+    'Familial' => '#7dd3fc', 'Kids' => '#7dd3fc', 'Fantastique' => '#b388ff', 'Histoire' => '#d9b26a',
+    'Horreur' => '#c1121f', 'Musique' => '#ff5fa2', 'Mystère' => '#7f8cff', 'Romance' => '#ff7aa8',
+    'Science-Fiction' => '#40c8e0', 'Science-Fiction & Fantastique' => '#40c8e0', 'Thriller' => '#e05a47',
+    'Guerre' => '#a3a380', 'War & Politics' => '#a3a380', 'Western' => '#e0a060',
+];
+$teinte = '#e50914';
+foreach ($genres as $g) if (isset($teintesGenre[$g])) { $teinte = $teintesGenre[$g]; break; }
+$images .= "--tint: $teinte;";
+// Toute petite affiche, lue en JS pour en tirer la couleur dominante
+$posterTeinte = imageTmdb($api['poster_path'] ?? $local['poster_path'] ?? null, 'w92');
+
+// Grains de poussière qui flottent dans la lumière : position et rythme fixes pour un même film
+function poussiere($graine) {
+    mt_srand($graine);
+    for ($i = 0; $i < 18; $i++) {
+        printf('<i style="--x:%d%%;--y:%d%%;--s:%.1fpx;--d:%.1fs;--r:-%.1fs;--o:%.2f;--dx:%dpx"></i>',
+            mt_rand(0, 100), mt_rand(25, 105), mt_rand(15, 50) / 10, mt_rand(90, 200) / 10,
+            mt_rand(0, 200) / 10, mt_rand(25, 80) / 100, mt_rand(-60, 60));
+    }
+    mt_srand();
+}
+
+// Titre sans logo : chaque lettre apparaît à son tour (le titre entier reste lisible par les lecteurs d'écran)
+function titreAnime($titre) {
+    $n = 0;
+    echo '<span class="detail-title"><span class="sr-only">' . e($titre) . '</span><span aria-hidden="true">';
+    foreach (preg_split('/\s+/u', trim($titre)) as $k => $mot) {
+        if ($k) echo ' ';
+        echo '<span class="mot">';
+        foreach (mb_str_split($mot) as $l) echo '<span class="lettre" style="--l:' . $n++ . '">' . e($l) . '</span>';
+        echo '</span>';
+    }
+    echo '</span></span>';
+}
+
 // Visible seulement pour certains statuts (mis à jour en JS après une action)
 function si($statuts, $statut) {
     return 'data-si="' . $statuts . '"' . (in_array($statut, explode(' ', $statuts)) ? '' : ' hidden');
 }
 
-function acteur($a, $avecRole) { ?>
-    <div class="actor">
+function acteur($a, $avecRole, $n = 0) { ?>
+    <div class="actor" style="--n:<?= $n ?>">
         <?php if ($a['profile_path']): ?>
             <img src="<?= e(imageTmdb($a['profile_path'], 'w185')) ?>" alt="" loading="lazy">
         <?php else: ?>
@@ -107,9 +146,16 @@ function acteur($a, $avecRole) { ?>
 enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-detail']);
 ?>
 
-    <main class="detail" id="detail" data-statut="<?= $statut ?>" style="<?= e($images) ?>">
+    <main class="detail" id="detail" data-statut="<?= $statut ?>" style="<?= e($images) ?>"
+          <?php if ($posterTeinte): ?>data-teinte="<?= e($posterTeinte) ?>"<?php endif; ?>>
         <div class="detail-bg" aria-hidden="true"></div>
         <div class="detail-shade" aria-hidden="true"></div>
+        <!-- Ambiance « dans le film » : vignette qui s'ouvre, halo aux couleurs du film, poussière dans la lumière -->
+        <div class="detail-fx" aria-hidden="true">
+            <div class="fx-iris"></div>
+            <div class="fx-glow"></div>
+            <div class="fx-dust"><?php poussiere($id); ?></div>
+        </div>
 
         <a href="../index.php" class="icon-btn detail-back" aria-label="Retour"
            onclick="if (document.referrer.includes(location.host)) { history.back(); return false; }">
@@ -121,7 +167,7 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
                 <?php if ($logo): ?>
                     <img src="<?= e(imageTmdb($logo['file_path'], 'w500')) ?>" alt="<?= e($titre) ?>" class="detail-logo">
                 <?php else: ?>
-                    <span class="detail-title"><?= e($titre) ?></span>
+                    <?php titreAnime($titre); ?>
                 <?php endif; ?>
             </h1>
 
@@ -190,7 +236,7 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
 
             <?php if ($cast): ?>
                 <div class="cast" aria-label="Distribution">
-                    <?php foreach ($cast as $a) acteur($a, false); ?>
+                    <?php foreach ($cast as $i => $a) acteur($a, false, $i); ?>
                 </div>
             <?php endif; ?>
         </div>
@@ -366,9 +412,17 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
                 await poster(action);
                 if (action === 'supprimerFilm') majAvis({ note: null, commentaire: '' });
                 majSaison(null); // vu, remis à voir ou retiré : la série n'est plus « en cours »
+                if (action === 'marquerVu') eclat(btn, ['#30d158', '#7ceaa3', '#f5c518', '#fff']);
+                if (action === 'addMovie') eclat(btn, [getComputedStyle(detail).getPropertyValue('--tint'), '#fff']);
                 const maj = () => afficherStatut(SUIVANT[action]);
-                // La transition peut être annulée (onglet caché...) : la mise à jour se fait quand même
-                document.startViewTransition ? document.startViewTransition(maj).ready.catch(() => {}) : maj();
+                // La transition peut être annulée (onglet caché...) : la mise à jour se fait quand même.
+                // .vt-statut : seul le texte change en fondu, l'affiche et l'ambiance ne bougent pas
+                if (document.startViewTransition) {
+                    document.documentElement.classList.add('vt-statut');
+                    const t = document.startViewTransition(maj);
+                    t.ready.catch(() => {});
+                    t.finished.finally(() => document.documentElement.classList.remove('vt-statut'));
+                } else maj();
                 toast(MESSAGES[action]);
                 store.set('watchd_modifie', 1);
                 if (action === 'marquerVu' && !avis.note) ouvrirAvis();
@@ -377,6 +431,102 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
             }
             btn.disabled = false;
         }));
+
+        // ===== Entrer dans le film ===== (calme : réglage « Réduire les animations », voir layout.php)
+
+        // Couleur de l'ambiance : la couleur dominante de l'affiche (pixels vifs privilégiés).
+        // Si l'image ne peut pas être lue (CORS), on garde la couleur du genre posée par le serveur.
+        if (detail.dataset.teinte) {
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.src = detail.dataset.teinte;
+            img.decode().then(() => {
+                const c = document.createElement('canvas');
+                c.width = 12; c.height = 18;
+                const ctx = c.getContext('2d', { willReadFrequently: true });
+                ctx.drawImage(img, 0, 0, 12, 18);
+                const px = ctx.getImageData(0, 0, 12, 18).data;
+                let r = 0, g = 0, b = 0, poids = 0, vif = 0;
+                for (let i = 0; i < px.length; i += 4) {
+                    const max = Math.max(px[i], px[i + 1], px[i + 2]), min = Math.min(px[i], px[i + 1], px[i + 2]);
+                    const sat = max ? (max - min) / max : 0;
+                    const p = sat * sat * (max / 255) + 0.002;
+                    r += px[i] * p; g += px[i + 1] * p; b += px[i + 2] * p; poids += p; vif += sat;
+                }
+                if (vif / (px.length / 4) < 0.12) return; // affiche presque en noir et blanc : on garde le genre
+                const [h, s, l] = enHsl(r / poids, g / poids, b / poids);
+                detail.style.setProperty('--tint', `hsl(${h} ${Math.max(s, 55)}% ${Math.min(Math.max(l, 52), 66)}%)`);
+            }).catch(() => {});
+        }
+        function enHsl(r, g, b) {
+            r /= 255; g /= 255; b /= 255;
+            const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+            if (!d) return [0, 0, Math.round(l * 100)];
+            const s = d / (1 - Math.abs(2 * l - 1));
+            const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+            return [Math.round((h * 60 + 360) % 360), Math.round(s * 100), Math.round(l * 100)];
+        }
+
+        // Profondeur : l'image, la poussière et le texte bougent à des vitesses différentes.
+        // PC : suit la souris. Téléphone : on fait glisser le doigt sur l'image pour « regarder autour ».
+        const couches = [
+            [detail.querySelector('.detail-bg'), 16, 12],
+            [detail.querySelector('.fx-dust'), -30, -22],
+            [detail.querySelector('.detail-content'), -5, -4],
+        ];
+        let cx = 0, cy = 0, vx = 0, vy = 0, boucle = 0;
+        function anime() {
+            cx += (vx - cx) * 0.08; cy += (vy - cy) * 0.08;
+            couches.forEach(([el, ax, ay]) => el && (el.style.translate = `${(cx * ax).toFixed(2)}px ${(cy * ay).toFixed(2)}px`));
+            boucle = Math.abs(vx - cx) + Math.abs(vy - cy) > 0.002 ? requestAnimationFrame(anime) : 0;
+        }
+        function viser(x, y) {
+            vx = Math.max(-1, Math.min(1, x)); vy = Math.max(-1, Math.min(1, y));
+            if (!boucle) boucle = requestAnimationFrame(anime);
+        }
+        if (!calme) {
+            if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+                addEventListener('pointermove', e => viser(1 - e.clientX / innerWidth * 2, 1 - e.clientY / innerHeight * 2), { passive: true });
+                document.documentElement.addEventListener('pointerleave', () => viser(0, 0));
+            } else {
+                let x0 = 0, y0 = 0, actif = false;
+                detail.addEventListener('touchstart', e => {
+                    actif = e.touches.length === 1 && !e.target.closest('a, button, .cast, .detail-synopsis');
+                    if (actif) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }
+                }, { passive: true });
+                detail.addEventListener('touchmove', e => {
+                    if (actif) viser((e.touches[0].clientX - x0) / 130, (e.touches[0].clientY - y0) / 170);
+                }, { passive: true });
+                const lacher = () => { if (actif) { actif = false; viser(0, 0); } };
+                detail.addEventListener('touchend', lacher);
+                detail.addEventListener('touchcancel', lacher);
+            }
+        }
+
+        // Petite gerbe d'étincelles autour d'un bouton (film vu, ajouté à la liste)
+        function eclat(el, couleurs) {
+            if (calme) return;
+            const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+            // Calque unique et nommé : les étincelles restent visibles par-dessus la transition de statut
+            let calque = document.getElementById('eclats');
+            if (!calque) {
+                calque = document.createElement('div');
+                calque.id = 'eclats';
+                calque.className = 'eclats';
+                document.body.append(calque);
+            }
+            for (let i = 0; i < 18; i++) {
+                const p = document.createElement('i');
+                p.className = 'eclat';
+                p.style.cssText = `left:${x}px;top:${y}px;background:${couleurs[i % couleurs.length]}`;
+                calque.append(p);
+                const a = i / 18 * Math.PI * 2 + Math.random() * 0.35, d = 55 + Math.random() * 70;
+                p.animate([
+                    { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
+                    { transform: `translate(calc(-50% + ${Math.cos(a) * d}px), calc(-50% + ${Math.sin(a) * d}px)) scale(0)`, opacity: 0 },
+                ], { duration: 650 + Math.random() * 300, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' }).finished.then(() => p.remove());
+            }
+        }
 
         // Synopsis : fondu en bas quand il est coupé faute de place
         const synopsis = document.getElementById('synopsis');

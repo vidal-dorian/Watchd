@@ -29,7 +29,7 @@ enTete('../', 'Ajouter - Watchd', 'ajouter', ['ambiance' => $ambiance]);
 
 <header class="page-head">
     <p class="eyebrow">Découvrir</p>
-    <h1 class="page-title">Ajouter un film ou une série</h1>
+    <h1 class="page-title"><span class="ligne"><span>Ajouter un film</span></span><span class="ligne"><span>ou une série</span></span></h1>
 </header>
 
 <form method="GET" class="toolbar" id="formRecherche" role="search">
@@ -118,6 +118,7 @@ enTete('../', 'Ajouter - Watchd', 'ajouter', ['ambiance' => $ambiance]);
             const html = await (await fetch(url, { signal: requete.signal })).text();
             zone.innerHTML = new DOMParser().parseFromString(html, 'text/html').getElementById('resultats').innerHTML;
             history.replaceState(null, '', url);
+            vague(zone.querySelectorAll('.grid > .card'));
         } catch (e) {
             if (e.name === 'AbortError') return;
             toast('Recherche impossible', true);
@@ -143,6 +144,7 @@ enTete('../', 'Ajouter - Watchd', 'ajouter', ['ambiance' => $ambiance]);
             });
             const d = await r.json();
             if (!d.success) throw new Error(d.message);
+            envoler(btn.closest('.poster'));
             btn.classList.add('is-added');
             btn.innerHTML = '<i class="fas fa-check"></i>';
             btn.setAttribute('aria-label', titre + ' est dans ta liste');

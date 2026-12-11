@@ -504,18 +504,7 @@ label.sheet-label { display: block; }
 .cast-grid .actor { width: auto; }
 .cast-grid .actor img, .cast-grid .avatar { width: 64px; height: 64px; }
 
-/* Entrée de la fiche : les éléments montent un par un */
-@media (prefers-reduced-motion: no-preference) {
-    .detail-bg { animation: respire 40s ease-in-out infinite alternate; }
-    .detail-content > * { animation: monter 0.8s var(--ease) both; }
-    .detail-content > :nth-child(2) { animation-delay: 0.06s; }
-    .detail-content > :nth-child(3) { animation-delay: 0.12s; }
-    .detail-content > :nth-child(4) { animation-delay: 0.18s; }
-    .detail-content > :nth-child(5) { animation-delay: 0.24s; }
-    .detail-content > :nth-child(6) { animation-delay: 0.3s; }
-    .detail-content > :nth-child(7) { animation-delay: 0.36s; }
-}
-@keyframes respire { from { transform: scale(1.02); } to { transform: scale(1.12); } }
+/* Entrée de la fiche : voir « ENTRER DANS LE FILM » plus bas */
 @keyframes monter { from { opacity: 0; transform: translateY(22px); } }
 
 /* Petits écrans en hauteur : on retire le casting (dispo dans « Plus d'infos ») */
@@ -568,8 +557,24 @@ html:has(> body.page-detail)::view-transition-image-pair(poster) { animation-nam
 .detail-content { view-transition-name: detail-content; }
 .detail-back { view-transition-name: detail-back; }
 ::view-transition-new(detail-shade) { animation: fondu 0.45s ease 0.12s both; }
-::view-transition-old(detail-shade), ::view-transition-old(detail-content), ::view-transition-old(detail-back) { animation: vtSortie 0.18s ease both; }
+::view-transition-old(detail-shade), ::view-transition-old(detail-content), ::view-transition-old(detail-back),
+::view-transition-old(detail-fx) { animation: vtSortie 0.18s ease both; }
 ::view-transition-new(detail-back) { animation: fondu 0.3s ease 0.3s both; }
+/* L'ambiance et le texte se dessinent eux-mêmes (animations de la page, plus bas) : pas de fondu en plus */
+::view-transition-new(detail-fx), ::view-transition-new(detail-content) { animation: none; }
+
+/* Changement de statut sur la fiche (vu, ajouté…) : seul le texte change en fondu, rien d'autre ne bouge */
+html.vt-statut::view-transition-group(root), html.vt-statut::view-transition-group(poster),
+html.vt-statut::view-transition-group(detail-shade), html.vt-statut::view-transition-group(detail-fx),
+html.vt-statut::view-transition-group(detail-back), html.vt-statut::view-transition-image-pair(poster),
+html.vt-statut::view-transition-old(root), html.vt-statut::view-transition-new(root),
+html.vt-statut::view-transition-old(poster), html.vt-statut::view-transition-new(poster),
+html.vt-statut::view-transition-old(detail-shade), html.vt-statut::view-transition-new(detail-shade),
+html.vt-statut::view-transition-old(detail-fx), html.vt-statut::view-transition-new(detail-fx),
+html.vt-statut::view-transition-old(detail-back), html.vt-statut::view-transition-new(detail-back) { animation: none; }
+html.vt-statut::view-transition-group(detail-content) { animation-duration: 0.3s; }
+html.vt-statut::view-transition-old(detail-content) { animation: vtSortie 0.2s ease both; }
+html.vt-statut::view-transition-new(detail-content) { animation: fondu 0.3s ease 0.05s both; }
 
 /* ================= TABLETTE / PC ================= */
 @media (min-width: 560px) {
@@ -872,3 +877,182 @@ a.notif:active { transform: scale(0.98); }
 @keyframes reflet { to { transform: translateX(100%); } }
 @keyframes glisser { from { opacity: 0; transform: translateY(12px); } }
 @keyframes badgePop { from { opacity: 0; transform: scale(0.3); } }
+
+/* =================================================================
+   ENTRER DANS LE FILM (fiche)
+   Le spectateur « plonge » dans l'affiche : la caméra continue d'avancer une fois l'affiche plein
+   écran, la salle s'assombrit puis s'ouvre (vignette), un reflet de projecteur traverse l'image,
+   un halo aux couleurs du film monte du bas, de la poussière flotte dans la lumière,
+   puis le titre se révèle et le reste arrive en cascade.
+   Tout est en transform / opacity (sauf le flou du logo, un petit élément).
+   ================================================================= */
+@property --tint { syntax: '<color>'; inherits: true; initial-value: #e50914; }
+.detail { transition: --tint 1.4s ease; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Le reflet est rogné par l'image : la capture de la transition garde exactement la taille de l'écran */
+.detail-bg { overflow: hidden; }
+.detail-fx { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; view-transition-name: detail-fx; }
+.fx-iris {
+    position: absolute; inset: -50%;
+    background: radial-gradient(ellipse 40% 34% at 50% 46%, transparent 25%, rgba(0, 0, 0, 0.32) 62%, rgba(0, 0, 0, 0.8) 100%);
+    opacity: 0.6;
+}
+.fx-glow {
+    position: absolute; left: -30%; right: -30%; bottom: -35%; height: 85%;
+    background: radial-gradient(ellipse 48% 46% at 35% 62%, color-mix(in srgb, var(--tint) 58%, transparent), transparent 72%);
+    opacity: 0.5;
+}
+.fx-dust { position: absolute; inset: 0; }
+.fx-dust i {
+    position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--tint) 30%, #fff) 0%, transparent 70%);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--tint) 50%, transparent);
+    opacity: 0;
+}
+.detail .btn-primary { box-shadow: 0 14px 34px -12px color-mix(in srgb, var(--tint) 75%, transparent); }
+.mot { display: inline-block; white-space: nowrap; }
+.lettre { display: inline-block; }
+
+/* Gerbe d'étincelles (film vu, ajouté) */
+.eclats { position: fixed; inset: 0; z-index: 120; pointer-events: none; view-transition-name: eclats; }
+.eclat { position: absolute; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 8px rgba(255, 255, 255, 0.5); }
+::view-transition-old(eclats) { display: none; }
+::view-transition-new(eclats) { animation: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+    /* La caméra avance dans l'image, puis respire lentement */
+    .detail-bg {
+        animation: plonger 2.6s cubic-bezier(0.16, 0.84, 0.3, 1) both,
+                   respire 24s ease-in-out 2.6s infinite alternate;
+    }
+    /* Reflet de projecteur qui traverse l'affiche une fois */
+    .detail-bg::after {
+        content: ''; position: absolute; inset: 0 -60%; pointer-events: none;
+        background: linear-gradient(100deg, transparent 42%, rgba(255, 244, 225, 0.55) 50%, transparent 58%);
+        mix-blend-mode: overlay;
+        animation: balayage 1.7s cubic-bezier(0.45, 0.05, 0.25, 1) 0.2s both;
+    }
+    /* La salle s'éteint autour de l'affiche, puis s'ouvre */
+    .fx-iris { animation: iris 2s cubic-bezier(0.2, 0.7, 0.1, 1) both; }
+    .fx-glow { animation: lueur 1.8s ease 0.35s both, lueurVit 7s ease-in-out 2.2s infinite alternate; }
+    .fx-dust { animation: fondu 2s ease 0.9s both; }
+    .fx-dust i { animation: poussiere var(--d) linear var(--r) infinite; }
+
+    /* Titre : le logo s'allume (flou -> net, surexposé -> normal) ; sans logo, les lettres montent une à une */
+    .detail-content > h1 { animation: none; }
+    .detail-logo { transform-origin: left bottom; animation: logoAllume 1.4s cubic-bezier(0.2, 0.75, 0.2, 1) 0.3s both; }
+    .lettre { animation: lettre 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(0.3s + min(var(--l) * 32ms, 0.7s)); }
+
+    /* Le reste en cascade, une fois l'affiche posée */
+    .detail-content > :not(h1):not(.cast) { animation: monter 0.9s var(--ease) both; }
+    .detail-meta { animation-delay: 0.48s !important; }
+    .detail-genres { animation-delay: 0.55s !important; }
+    .detail-synopsis { animation-delay: 0.62s !important; }
+    .lien-plus { animation-delay: 0.68s !important; }
+    .actions { animation-delay: 0.74s !important; }
+    /* Les acteurs entrent en scène un par un, depuis la droite */
+    .detail .cast .actor { animation: acteur 0.75s cubic-bezier(0.2, 0.8, 0.25, 1.15) both; animation-delay: calc(0.82s + var(--n) * 55ms); }
+    /* Bouton principal : un reflet passe dessus quand tout est en place */
+    .detail .btn-primary { position: relative; overflow: hidden; isolation: isolate; }
+    .detail .btn-primary::after {
+        content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+        background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.85) 50%, transparent 65%);
+        transform: translateX(-120%);
+        animation: eclatBouton 1s ease-in-out 1.35s both;
+    }
+    .detail-back { animation: fondu 0.6s ease 0.5s both; }
+    /* Pastilles de statut : petit « pop » quand elles apparaissent (après une action) */
+    .pill-avoir, .pill-encours, .pill-vu, .pill-perso, .pill-radarr { animation: pastillePop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+    .chips-note .chip[aria-pressed="true"] { animation: pastillePop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1); }
+}
+@keyframes plonger { from { transform: scale(1); } to { transform: scale(1.1); } }
+@keyframes respire { from { transform: scale(1.1); } to { transform: scale(1.17); } }
+@keyframes balayage { from { transform: translateX(-60%); opacity: 1; } 75% { opacity: 1; } to { transform: translateX(60%); opacity: 0; } }
+@keyframes iris { from { opacity: 0.9; transform: scale(0.6); } to { opacity: 0.6; transform: scale(1); } }
+@keyframes lueur { from { opacity: 0; transform: translateY(18%) scale(0.85); } }
+@keyframes lueurVit { to { opacity: 0.32; transform: scale(1.08) translateX(4%); } }
+@keyframes poussiere {
+    0% { opacity: 0; transform: translate3d(0, 0, 0); }
+    20%, 75% { opacity: var(--o); }
+    100% { opacity: 0; transform: translate3d(var(--dx), -28vh, 0); }
+}
+@keyframes logoAllume {
+    from { opacity: 0; transform: scale(1.12) translateY(6px); filter: blur(14px) brightness(2.6) drop-shadow(0 6px 24px rgba(0, 0, 0, 0)); }
+    55% { opacity: 1; filter: blur(0) brightness(1.35) drop-shadow(0 6px 24px rgba(0, 0, 0, 0.3)); }
+    to { opacity: 1; transform: none; filter: blur(0) brightness(1) drop-shadow(0 6px 24px rgba(0, 0, 0, 0.55)); }
+}
+@keyframes lettre { from { opacity: 0; transform: translateY(0.5em) rotate(8deg) scale(0.85); } }
+@keyframes acteur { from { opacity: 0; transform: translateX(34px) scale(0.8); } }
+@keyframes eclatBouton { to { transform: translateX(120%); } }
+@keyframes pastillePop { from { opacity: 0; transform: scale(0.6); } }
+
+/* =================================================================
+   LE RESTE DE L'APP
+   ================================================================= */
+
+/* --- Générique : à l'ouverture de l'app, le logo s'allume puis on « entre » dans la collection --- */
+.generique { display: none; }
+.avec-generique .generique {
+    position: fixed; inset: 0; z-index: 500; display: grid; place-items: center; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 50%, #140608 0%, var(--bg) 60%);
+    animation: generiqueSort 0.6s cubic-bezier(0.7, 0, 0.3, 1) 1s forwards;
+}
+.generique-contenu { display: flex; align-items: center; gap: 14px; animation: generiqueZoom 1.6s cubic-bezier(0.6, 0, 0.2, 1) both; }
+.generique-logo { width: 56px; height: 56px; filter: drop-shadow(0 4px 18px rgba(229, 9, 20, 0.6)); animation: generiqueLogo 0.8s cubic-bezier(0.3, 1.4, 0.5, 1) 0.05s both; }
+.generique-texte { font-weight: 900; font-size: 2rem; letter-spacing: 0.22em; color: #ff4d5a; text-shadow: 0 0 24px rgba(229, 9, 20, 0.55); }
+.generique-texte span { display: inline-block; animation: generiqueLettre 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(0.18s + var(--l) * 50ms); }
+.generique-faisceau {
+    position: absolute; left: 10%; right: 10%; top: calc(50% + 46px); height: 2px; border-radius: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent-2), transparent);
+    box-shadow: 0 0 24px 3px rgba(229, 9, 20, 0.55);
+    animation: faisceau 1.1s cubic-bezier(0.6, 0, 0.2, 1) 0.3s both;
+}
+@keyframes generiqueSort { to { opacity: 0; visibility: hidden; } }
+@keyframes generiqueZoom { 0% { transform: scale(0.94); } 62% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes generiqueLogo { from { opacity: 0; transform: scale(0.4) rotate(-20deg); } }
+@keyframes generiqueLettre { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } to { filter: blur(0); } }
+@keyframes faisceau { 0% { transform: scaleX(0); opacity: 1; } 65% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1.1); opacity: 0; } }
+
+/* --- Titres de page : chaque ligne monte derrière un cache --- */
+.ligne { display: block; overflow: hidden; padding-bottom: 0.08em; margin-bottom: -0.08em; }
+.ligne > span { display: inline-block; }
+:root { --d0: 0s; }
+.avec-generique { --d0: 0.95s; }
+
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.is-retour) .ligne > span { animation: ligneMonte 0.95s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--d0) + 0.08s); }
+    html:not(.is-retour) .ligne + .ligne > span { animation-delay: calc(var(--d0) + 0.17s); }
+    html:not(.is-retour) .intro .eyebrow, html:not(.is-retour) .page-head .eyebrow { animation: glisser 0.6s var(--ease) backwards; animation-delay: var(--d0); }
+    html:not(.is-retour) .intro-stats .stat { animation: pastillePop 0.55s cubic-bezier(0.3, 1.4, 0.5, 1) backwards; animation-delay: calc(var(--d0) + 0.32s); }
+    html:not(.is-retour) .intro-stats .stat:nth-child(2) { animation-delay: calc(var(--d0) + 0.37s); }
+    html:not(.is-retour) .intro-stats .stat:nth-child(3) { animation-delay: calc(var(--d0) + 0.42s); }
+    html:not(.is-retour) .intro-stats .stat:nth-child(n+4) { animation-delay: calc(var(--d0) + 0.47s); }
+    html:not(.is-retour) .toolbar { animation: glisser 0.6s var(--ease) backwards; animation-delay: calc(var(--d0) + 0.3s); }
+    /* La barre flottante arrive par le bas après le générique */
+    .avec-generique .bottomnav { animation: navMonte 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.1) 1.05s backwards; }
+    .avec-generique .topbar { animation: fondu 0.6s ease 1s backwards; }
+
+    /* --- Cartes : elles se dressent en vague (chargement, recherche, saga) --- */
+    .en-vague > .poster, .en-vague > .stack { animation: carteVague 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: var(--vague); }
+    .en-vague > .card-title, .en-vague > .card-meta { animation: glisser 0.6s ease backwards; animation-delay: calc(var(--vague) + 0.15s); }
+}
+@keyframes ligneMonte { from { transform: translateY(110%); } }
+@keyframes navMonte { from { transform: translate(-50%, 160%); } }
+@keyframes carteVague { from { opacity: 0; transform: perspective(900px) translateY(40px) rotateX(28deg) scale(0.92); } }
+
+/* --- PC : l'affiche survolée s'incline vers la souris avec un reflet de lumière --- */
+@media (hover: hover) and (pointer: fine) {
+    .card .poster.is-tilt {
+        transform: perspective(800px) translateY(-6px) scale(1.04) rotateX(calc(var(--ty) * -14deg)) rotateY(calc(var(--tx) * 16deg));
+        transition: transform 0.12s ease-out, box-shadow 0.45s var(--ease);
+    }
+    .card .poster.is-tilt::before {
+        content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+        background: radial-gradient(circle at calc(50% + var(--tx) * 120%) calc(50% + var(--ty) * 120%), rgba(255, 255, 255, 0.26), transparent 55%);
+    }
+}
+
+/* --- Ajout depuis la recherche : l'affiche s'envole vers l'onglet Collection --- */
+.vol { position: fixed; z-index: 300; pointer-events: none; }
+.vol img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6); }

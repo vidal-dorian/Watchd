@@ -32,7 +32,7 @@ enTete('../', 'Arrivées - Watchd', 'arrivees');
 
 <header class="page-head">
     <p class="eyebrow">Notifications</p>
-    <h1 class="page-title">Arrivées récentes</h1>
+    <h1 class="page-title"><span class="ligne"><span>Arrivées récentes</span></span></h1>
 </header>
 
 <?php if (!$notifs): ?>

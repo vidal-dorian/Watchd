@@ -78,15 +78,28 @@ function enTete($base, $titre, $actif, $opts = []) {
             del(k) { try { localStorage.removeItem(k); } catch {} },
         };
 
-        // Affiche liée à un lien vers une fiche : carte de la grille ou vignette d'une notification
+        // Affiche liée à un lien vers une fiche : carte de la grille, vignette d'une notification
+        // ou grande image du carrousel (PC)
         function afficheDuLien(lien) {
-            return lien.closest('.card')?.querySelector('.poster') ?? lien.querySelector('.notif-visuel');
+            return lien.closest('.card')?.querySelector('.poster') ?? lien.querySelector('.notif-visuel')
+                ?? lien.closest('.hero-slide')?.querySelector('.hero-bg');
         }
+
+        const racine = document.documentElement;
+        const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // Retour arrière : la page ne rejoue pas ses animations d'entrée
+        if (performance.getEntriesByType?.('navigation')[0]?.type === 'back_forward') racine.classList.add('is-retour');
+        // Générique : une fois par visite (ouverture de l'app), seulement sur les pages avec la barre du haut
+        try {
+            if (!sessionStorage.getItem('generique')) {
+                sessionStorage.setItem('generique', '1');
+                if (<?= ($opts['barre'] ?? true) ? 'true' : 'false' ?> && !calme) racine.classList.add('avec-generique');
+            }
+        } catch {}
 
         // Retour depuis la fiche : si la page a été rechargée (pas restaurée du cache), on retrouve
         // la carte d'où on venait pour que l'affiche reprenne sa place en douceur.
         // Pendant une transition, la carte est capturée sans ses pastilles (voir .vt-capture dans le CSS)
-        const racine = document.documentElement;
         addEventListener('pageswap', e => { if (e.viewTransition) racine.classList.add('vt-capture'); });
         addEventListener('pagereveal', e => {
             racine.classList.toggle('vt-capture', !!e.viewTransition);
@@ -105,6 +118,66 @@ function enTete($base, $titre, $actif, $opts = []) {
             const r = affiche.getBoundingClientRect();
             if (r.bottom > 0 && r.top < innerHeight) affiche.classList.add('vt-poster');
         });
+
+        // Vague : les cartes visibles se dressent l'une après l'autre, en diagonale depuis le coin en haut à gauche
+        function vague(cartes, base = 0) {
+            if (calme) return;
+            const items = [];
+            for (const c of cartes) {
+                if (c.hidden) continue;
+                const r = c.getBoundingClientRect();
+                if (r.top > innerHeight) break;
+                if (r.bottom > 0 && r.width) items.push([c, r]);
+            }
+            const xs = [...new Set(items.map(([, r]) => Math.round(r.left)))].sort((a, b) => a - b);
+            const ys = [...new Set(items.map(([, r]) => Math.round(r.top)))].sort((a, b) => a - b);
+            let fin = 0;
+            const jeton = Symbol();
+            items.forEach(([c, r]) => {
+                const delai = base + xs.indexOf(Math.round(r.left)) * 0.06 + ys.indexOf(Math.round(r.top)) * 0.09;
+                fin = Math.max(fin, delai);
+                c.style.setProperty('--vague', delai.toFixed(3) + 's');
+                c.classList.remove('en-vague');
+                void c.offsetWidth; // relance l'animation si la carte était déjà en vague
+                c.classList.add('en-vague');
+                c.vague = jeton;
+            });
+            setTimeout(() => items.forEach(([c]) => c.vague === jeton && c.classList.remove('en-vague')), (fin + 1.2) * 1000);
+        }
+        // L'affiche ajoutée s'envole vers l'onglet Collection
+        function envoler(source) {
+            if (calme || !source) return;
+            const img = source.querySelector('img');
+            const cible = [...document.querySelectorAll('.bottomnav a, .topnav a')]
+                .find(a => a.getAttribute('href').endsWith('index.php') && a.getClientRects().length);
+            if (!img || !cible) return;
+            const a = source.getBoundingClientRect();
+            const b = (cible.querySelector('i') ?? cible).getBoundingClientRect();
+            const vol = document.createElement('div');
+            vol.className = 'vol';
+            vol.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`;
+            const carte = document.createElement('img');
+            carte.src = img.currentSrc || img.src;
+            carte.alt = '';
+            vol.append(carte);
+            document.body.append(vol);
+            const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+            const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+            const s = Math.max(b.width, 20) / a.width;
+            const duree = 820;
+            // Deux mouvements séparés (horizontal régulier, vertical qui monte puis plonge) : trajectoire en arc
+            vol.animate([{ transform: 'none' }, { transform: `translateX(${dx}px)` }],
+                { duration: duree, easing: 'cubic-bezier(0.4, 0, 0.6, 1)', fill: 'forwards' });
+            carte.animate([
+                { transform: 'none', opacity: 1 },
+                { transform: `translateY(${Math.min(-70, dy * 0.2 - 90)}px) scale(${0.5 + s / 2}) rotate(-8deg)`, opacity: 1, offset: 0.4 },
+                { transform: `translateY(${dy}px) scale(${s}) rotate(6deg)`, opacity: 0.2 },
+            ], { duration: duree, easing: 'cubic-bezier(0.45, 0, 0.55, 1)', fill: 'forwards' }).finished.then(() => {
+                vol.remove();
+                cible.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }],
+                    { duration: 420, easing: 'cubic-bezier(0.3, 1.5, 0.5, 1)' });
+            });
+        }
 
         function toast(message, erreur = false) {
             let zone = document.getElementById('toasts');
@@ -125,6 +198,15 @@ function enTete($base, $titre, $actif, $opts = []) {
     </script>
 </head>
 <body class="<?= e($opts['classe'] ?? '') ?>">
+<?php if ($opts['barre'] ?? true): ?>
+    <div class="generique" aria-hidden="true" onanimationend="if (event.target === this) this.remove()">
+        <div class="generique-contenu">
+            <img src="<?= $base ?>img/logo-64.png" alt="" width="64" height="64" class="generique-logo">
+            <span class="generique-texte"><?php foreach (str_split('WATCHD') as $i => $l) echo "<span style=\"--l:$i\">$l</span>"; ?></span>
+        </div>
+        <span class="generique-faisceau"></span>
+    </div>
+<?php endif; ?>
 <?php if (!empty($opts['ambiance'])): ?>
     <div class="ambiance" id="ambiance" style="background-image: url('<?= e($opts['ambiance']) ?>')" aria-hidden="true"></div>
 <?php endif; ?>
@@ -209,11 +291,38 @@ function piedDePage($base, $actif, $nav = true) {
             if (!lien.matches('[data-vt]')) return;
             const affiche = afficheDuLien(lien);
             affiche?.classList.add('vt-poster');
-            // On commence à charger la grande affiche de la fiche pendant que le serveur répond
+            // On commence à charger la grande affiche de la fiche pendant que le serveur répond,
+            // et la toute petite dont la fiche tire sa couleur d'ambiance
             const img = affiche?.querySelector('img');
-            if (img?.src.includes('/w342/')) new Image().src = img.src.replace('/w342/', '/w780/');
+            if (img?.src.includes('/w342/')) {
+                new Image().src = img.src.replace('/w342/', '/w780/');
+                const petite = new Image();
+                petite.crossOrigin = 'anonymous';
+                petite.src = img.src.replace('/w342/', '/w92/');
+            }
             try { sessionStorage.setItem('vt-lien', lien.getAttribute('href')); } catch {}
         });
+    }
+
+    const baseEntree = racine.classList.contains('avec-generique') ? 0.95 : 0;
+    if (!racine.classList.contains('is-retour')) vague(document.querySelectorAll('#grille > .card, #resultats .grid > .card'), baseEntree);
+
+    // PC : l'affiche survolée s'incline vers la souris, avec un reflet de lumière (façon écran d'accueil Apple TV)
+    if (!calme && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        let survolee = null;
+        const lacher = () => { survolee?.classList.remove('is-tilt'); survolee = null; };
+        document.addEventListener('pointermove', e => {
+            const p = e.target.closest?.('.card .poster');
+            if (p !== survolee) lacher();
+            if (!p) return;
+            survolee = p;
+            const r = p.getBoundingClientRect();
+            p.style.setProperty('--tx', ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+            p.style.setProperty('--ty', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
+            p.classList.add('is-tilt');
+        }, { passive: true });
+        document.addEventListener('pointerdown', lacher);
+        document.addEventListener('pointerleave', lacher);
     }
 </script>
 </body>
