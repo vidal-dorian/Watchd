@@ -500,7 +500,19 @@ label.sheet-label { display: block; }
 .cast-grid .actor { width: auto; }
 .cast-grid .actor img, .cast-grid .avatar { width: 64px; height: 64px; }
 
-/* Entrée de la fiche : voir « ENTRER DANS LE FILM » plus bas */
+/* Entrée de la fiche : les éléments montent un par un (pendant que l'affiche finit de grandir) */
+@media (prefers-reduced-motion: no-preference) {
+    .detail-bg { animation: respire 40s ease-in-out infinite alternate; }
+    .detail-content > * { animation: monter 0.8s var(--ease) both; }
+    .detail-content > :nth-child(2) { animation-delay: 0.06s; }
+    .detail-content > :nth-child(3) { animation-delay: 0.12s; }
+    .detail-content > :nth-child(4) { animation-delay: 0.18s; }
+    .detail-content > :nth-child(5) { animation-delay: 0.24s; }
+    .detail-content > :nth-child(6) { animation-delay: 0.3s; }
+    .detail-content > :nth-child(7) { animation-delay: 0.36s; }
+}
+/* Départ à 1.06 (et pas 1) : l'image déborde un peu de l'écran, assez pour la parallaxe sans voir ses bords */
+@keyframes respire { from { transform: scale(1.06); } to { transform: scale(1.14); } }
 @keyframes monter { from { opacity: 0; transform: translateY(22px); } }
 
 /* Petits écrans en hauteur : on retire le casting (dispo dans « Plus d'infos ») */
@@ -553,25 +565,16 @@ html:not(.vt-statut):has(> body.page-detail)::view-transition-image-pair(poster)
 .detail-content { view-transition-name: detail-content; }
 .detail-back { view-transition-name: detail-back; }
 ::view-transition-new(detail-shade) { animation: fondu 0.45s ease 0.12s both; }
-::view-transition-old(detail-shade), ::view-transition-old(detail-content), ::view-transition-old(detail-back),
-::view-transition-old(detail-fx) { animation: vtSortie 0.18s ease both; }
+::view-transition-old(detail-shade), ::view-transition-old(detail-content), ::view-transition-old(detail-back) { animation: vtSortie 0.18s ease both; }
 ::view-transition-new(detail-back) { animation: fondu 0.3s ease 0.3s both; }
-/* L'ambiance et le texte se dessinent eux-mêmes (animations de la page, plus bas) : pas de fondu en plus */
-::view-transition-new(detail-fx), ::view-transition-new(detail-content) { animation: none; }
-/* Entrée dans une fiche : la page d'où l'on vient reste visible et recule derrière l'affiche qui grandit,
-   au lieu de laisser place tout de suite au fond noir de la fiche */
-html:not(.vt-statut):has(> body.page-detail)::view-transition-old(root) { animation: reculer 0.55s cubic-bezier(0.32, 0.72, 0, 1) both; }
-html:not(.vt-statut):has(> body.page-detail)::view-transition-new(root) { animation: fondu 0.2s ease 0.38s both; }
-@keyframes reculer { to { transform: scale(0.94); opacity: 0.35; } }
 
 /* Changement de statut sur la fiche (vu, ajouté…) : seul le texte change en fondu, rien d'autre ne bouge */
 html.vt-statut::view-transition-group(root), html.vt-statut::view-transition-group(poster),
-html.vt-statut::view-transition-group(detail-shade), html.vt-statut::view-transition-group(detail-fx),
+html.vt-statut::view-transition-group(detail-shade),
 html.vt-statut::view-transition-group(detail-back), html.vt-statut::view-transition-image-pair(poster),
 html.vt-statut::view-transition-old(root), html.vt-statut::view-transition-new(root),
 html.vt-statut::view-transition-old(poster), html.vt-statut::view-transition-new(poster),
 html.vt-statut::view-transition-old(detail-shade), html.vt-statut::view-transition-new(detail-shade),
-html.vt-statut::view-transition-old(detail-fx), html.vt-statut::view-transition-new(detail-fx),
 html.vt-statut::view-transition-old(detail-back), html.vt-statut::view-transition-new(detail-back) { animation: none; }
 html.vt-statut::view-transition-group(detail-content) { animation-duration: 0.3s; }
 html.vt-statut::view-transition-old(detail-content) { animation: vtSortie 0.2s ease both; }
@@ -879,108 +882,11 @@ a.notif:active { transform: scale(0.98); }
 @keyframes glisser { from { opacity: 0; transform: translateY(12px); } }
 @keyframes badgePop { from { opacity: 0; transform: scale(0.3); } }
 
-/* =================================================================
-   ENTRER DANS LE FILM (fiche)
-   Le spectateur « plonge » dans l'affiche : la caméra continue d'avancer une fois l'affiche plein
-   écran, la salle s'assombrit puis s'ouvre (vignette), un reflet de projecteur traverse l'image,
-   un halo aux couleurs du film monte du bas, de la poussière flotte dans la lumière,
-   puis le titre se révèle et le reste arrive en cascade.
-   Tout est en transform / opacity (sauf le flou du logo, un petit élément).
-   ================================================================= */
-@property --tint { syntax: '<color>'; inherits: true; initial-value: #e50914; }
-.detail { transition: --tint 1.4s ease; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-/* Le reflet est rogné par l'image : la capture de la transition garde exactement la taille de l'écran */
-.detail-bg { overflow: hidden; }
-.detail-fx { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; view-transition-name: detail-fx; }
-.fx-iris {
-    position: absolute; inset: -50%;
-    background: radial-gradient(ellipse 40% 34% at 50% 46%, transparent 30%, rgba(0, 0, 0, 0.3) 70%, rgba(0, 0, 0, 0.7) 100%);
-    opacity: 0.5;
-}
-.fx-glow {
-    position: absolute; left: -30%; right: -30%; bottom: -35%; height: 85%;
-    background: radial-gradient(ellipse 48% 46% at 35% 62%, color-mix(in srgb, var(--tint) 58%, transparent), transparent 72%);
-    opacity: 0.5;
-}
-.fx-dust { position: absolute; inset: 0; }
-.fx-dust i {
-    position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); border-radius: 50%;
-    background: radial-gradient(circle, color-mix(in srgb, var(--tint) 30%, #fff) 0%, transparent 70%);
-    box-shadow: 0 0 6px color-mix(in srgb, var(--tint) 50%, transparent);
-    opacity: 0;
-}
-.detail .btn-primary { box-shadow: 0 14px 34px -12px color-mix(in srgb, var(--tint) 75%, transparent); }
-.mot { display: inline-block; white-space: nowrap; }
-.lettre { display: inline-block; }
-
-/* Gerbe d'étincelles (film vu, ajouté) */
+/* Gerbe d'étincelles sur la fiche (film vu, ajouté) : calque nommé, visible par-dessus la transition de statut */
 .eclats { position: fixed; inset: 0; z-index: 120; pointer-events: none; view-transition-name: eclats; }
 .eclat { position: absolute; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 8px rgba(255, 255, 255, 0.5); }
 ::view-transition-old(eclats) { display: none; }
 ::view-transition-new(eclats) { animation: none; }
-
-@media (prefers-reduced-motion: no-preference) {
-    /* La caméra avance dans l'image, puis respire lentement */
-    .detail-bg {
-        animation: plonger 2.4s cubic-bezier(0.33, 0, 0.2, 1) 0.6s both,
-                   respire 24s ease-in-out 3s infinite alternate;
-    }
-    /* Reflet de projecteur qui traverse l'affiche une fois */
-    .detail-bg::after {
-        content: ''; position: absolute; inset: 0 -60%; pointer-events: none;
-        background: linear-gradient(100deg, transparent 43%, rgba(255, 244, 225, 0.16) 50%, transparent 57%);
-        animation: balayage 1.6s cubic-bezier(0.45, 0.05, 0.25, 1) 0.45s both;
-    }
-    /* La salle s'éteint autour de l'affiche, puis s'ouvre */
-    .fx-iris { animation: fondu 1s ease 0.3s both; }
-    .fx-glow { animation: lueur 1.8s ease 0.35s both, lueurVit 7s ease-in-out 2.2s infinite alternate; }
-    .fx-dust { animation: fondu 2s ease 0.9s both; }
-    .fx-dust i { animation: poussiere var(--d) linear var(--r) infinite; }
-
-    /* Titre : le logo s'allume (flou -> net, surexposé -> normal) ; sans logo, les lettres montent une à une */
-    .detail-content > h1 { animation: none; }
-    .detail-logo { transform-origin: left bottom; opacity: 0; }
-    .detail-logo.is-loaded { opacity: 1; animation: logoAllume 1.1s cubic-bezier(0.2, 0.75, 0.2, 1) 0.3s backwards; }
-    .lettre { animation: lettre 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(0.3s + min(var(--l) * 32ms, 0.7s)); }
-
-    /* Le reste en cascade, une fois l'affiche posée */
-    .detail-content > :not(h1):not(.cast) { animation: monter 0.9s var(--ease) both; }
-    .detail-meta { animation-delay: 0.48s !important; }
-    .detail-genres { animation-delay: 0.55s !important; }
-    .detail-synopsis { animation-delay: 0.62s !important; }
-    .lien-plus { animation-delay: 0.68s !important; }
-    .actions { animation-delay: 0.74s !important; }
-    /* Les acteurs entrent en scène un par un, depuis la droite */
-    .detail .cast .actor { animation: acteur 0.75s cubic-bezier(0.2, 0.8, 0.25, 1.15) both; animation-delay: calc(0.82s + var(--n) * 55ms); }
-    /* Bouton principal : un reflet passe dessus quand tout est en place */
-    .detail .btn-primary { position: relative; overflow: hidden; isolation: isolate; }
-    .detail .btn-primary::after {
-        content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-        background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.85) 50%, transparent 65%);
-        transform: translateX(-120%);
-        animation: eclatBouton 1s ease-in-out 1.35s both;
-    }
-    .detail-back { animation: fondu 0.6s ease 0.5s both; }
-    /* Pastilles de statut : petit « pop » quand elles apparaissent (après une action) */
-    .pill-avoir, .pill-encours, .pill-vu, .pill-perso, .pill-radarr { animation: pastillePop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
-    .chips-note .chip[aria-pressed="true"] { animation: pastillePop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1); }
-}
-@keyframes plonger { from { transform: scale(1); } to { transform: scale(1.08); } }
-@keyframes respire { from { transform: scale(1.08); } to { transform: scale(1.15); } }
-@keyframes balayage { from { transform: translateX(-60%); opacity: 1; } 75% { opacity: 1; } to { transform: translateX(60%); opacity: 0; } }
-@keyframes lueur { from { opacity: 0; transform: translateY(18%) scale(0.85); } }
-@keyframes lueurVit { to { opacity: 0.32; transform: scale(1.08) translateX(4%); } }
-@keyframes poussiere {
-    0% { opacity: 0; transform: translate3d(0, 0, 0); }
-    20%, 75% { opacity: var(--o); }
-    100% { opacity: 0; transform: translate3d(var(--dx), -28vh, 0); }
-}
-@keyframes logoAllume { from { opacity: 0; transform: scale(1.1) translateY(8px); } }
-@keyframes lettre { from { opacity: 0; transform: translateY(0.5em) rotate(8deg) scale(0.85); } }
-@keyframes acteur { from { opacity: 0; transform: translateX(34px) scale(0.8); } }
-@keyframes eclatBouton { to { transform: translateX(120%); } }
 @keyframes pastillePop { from { opacity: 0; transform: scale(0.6); } }
 
 /* =================================================================

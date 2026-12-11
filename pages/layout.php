@@ -343,15 +343,9 @@ function piedDePage($base, $actif, $nav = true) {
             if (!lien.matches('[data-vt]')) return;
             const affiche = afficheDuLien(lien);
             affiche?.classList.add('vt-poster');
-            // On commence à charger la grande affiche de la fiche pendant que le serveur répond,
-            // et la toute petite dont la fiche tire sa couleur d'ambiance
+            // On commence à charger la grande affiche de la fiche pendant que le serveur répond
             const img = affiche?.querySelector('img');
-            if (img?.src.includes('/w342/')) {
-                new Image().src = img.src.replace('/w342/', '/w780/');
-                const petite = new Image();
-                petite.crossOrigin = 'anonymous';
-                petite.src = img.src.replace('/w342/', '/w92/');
-            }
+            if (img?.src.includes('/w342/')) new Image().src = img.src.replace('/w342/', '/w780/');
             try { sessionStorage.setItem('vt-lien', lien.getAttribute('href')); } catch {}
         });
     }
