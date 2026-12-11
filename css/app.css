@@ -560,6 +560,28 @@ html:not(.vt-statut):has(> body.page-detail)::view-transition-image-pair(poster)
 .vt-capture .vt-poster .badge, .vt-capture .vt-poster .add-btn { opacity: 0 !important; transition: none !important; }
 .vt-capture .vt-poster img { filter: none !important; transition: none !important; }
 
+/* Affiche sans carte d'arrivée (carte hors de l'écran au retour) : elle s'efface au lieu de rester figée */
+::view-transition-old(poster):only-child { animation: vtSortie 0.3s ease both; }
+
+/* Plongée : pendant que la carte grandit, la page de départ avance avec elle (même courbe, même durée),
+   centrée sur la carte, puis s'efface. On a l'impression d'entrer dans l'affiche, pas d'un écran noir.
+   Les variables --vt-* (position et zoom de la carte) sont posées en JS (voir layout.php) */
+html.vt-plongee::view-transition-old(root) {
+    transform-origin: var(--vt-ox) var(--vt-oy);
+    animation: plongeeAvance 0.6s cubic-bezier(0.32, 0.72, 0, 1) both, plongeeEfface 0.6s linear both;
+}
+html.vt-plongee::view-transition-new(root) { animation: fondu 0.2s ease 0.4s both; }
+html.vt-plongee::view-transition-group(poster) { animation-duration: 0.6s; }
+html.vt-plongee::view-transition-image-pair(poster) { animation-duration: 0.6s; }
+@keyframes plongeeAvance { to { transform: translate(var(--vt-dx), var(--vt-dy)) scale(var(--vt-s)); } }
+@keyframes plongeeEfface { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
+/* Retour : la page revient de l'intérieur de l'affiche pendant que celle-ci rejoint sa carte */
+html.vt-ressortie::view-transition-new(root) {
+    transform-origin: var(--vt-ox) var(--vt-oy);
+    animation: plongeeRecule 0.55s cubic-bezier(0.32, 0.72, 0, 1) both, fondu 0.3s ease both;
+}
+@keyframes plongeeRecule { from { transform: translate(var(--vt-dx), var(--vt-dy)) scale(var(--vt-s)); } }
+
 /* Le dégradé et le texte de la fiche passent au-dessus de l'affiche qui grandit et arrivent en fondu */
 .detail-shade { view-transition-name: detail-shade; }
 .detail-content { view-transition-name: detail-content; }

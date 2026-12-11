@@ -111,9 +111,40 @@ function enTete($base, $titre, $actif, $opts = []) {
             e.viewTransition?.finished.finally(() => racine.classList.remove('vt-capture'));
         });
 
+        // Plongée dans l'affiche : la page de départ avance avec la carte (même mouvement, même courbe),
+        // comme une caméra qui entre dans l'affiche. Décalage et zoom qui amènent la carte plein écran.
+        function plongee(r) {
+            return {
+                ox: r.left + r.width / 2, oy: r.top + r.height / 2,
+                dx: innerWidth / 2 - (r.left + r.width / 2), dy: innerHeight / 2 - (r.top + r.height / 2),
+                s: Math.min(6, Math.max(innerWidth / r.width, innerHeight / r.height)),
+            };
+        }
+        function poserPlongee(p) {
+            racine.style.setProperty('--vt-ox', p.ox + 'px');
+            racine.style.setProperty('--vt-oy', p.oy + 'px');
+            racine.style.setProperty('--vt-dx', p.dx + 'px');
+            racine.style.setProperty('--vt-dy', p.dy + 'px');
+            racine.style.setProperty('--vt-s', p.s);
+        }
+
         addEventListener('pagereveal', e => {
-            if (!e.viewTransition || window.navigation?.activation?.navigationType !== 'traverse') return;
-            if (document.querySelector('.vt-poster')) return;
+            if (!e.viewTransition) return;
+            const type = window.navigation?.activation?.navigationType
+                ?? performance.getEntriesByType('navigation')[0]?.type;
+            // Aller vers une fiche : les mesures viennent de la page d'où l'on part
+            if (document.body.classList.contains('page-detail')) {
+                let p = null;
+                try { p = JSON.parse(sessionStorage.getItem('vt-plongee')); sessionStorage.removeItem('vt-plongee'); } catch {}
+                if (p && Date.now() - p.t < 8000 && type !== 'traverse' && type !== 'back_forward') {
+                    poserPlongee(p);
+                    racine.classList.add('vt-plongee');
+                    e.viewTransition.finished.finally(() => racine.classList.remove('vt-plongee'));
+                }
+                return;
+            }
+            // Retour depuis une fiche : on retrouve la carte, l'affiche reprend sa place et la page recule avec elle
+            if (type !== 'traverse' && type !== 'back_forward') return;
             let href = null;
             try { href = sessionStorage.getItem('vt-lien'); } catch {}
             if (!href) return;
@@ -121,7 +152,11 @@ function enTete($base, $titre, $actif, $opts = []) {
             const affiche = lien && afficheDuLien(lien);
             if (!affiche) return;
             const r = affiche.getBoundingClientRect();
-            if (r.bottom > 0 && r.top < innerHeight) affiche.classList.add('vt-poster');
+            if (r.bottom <= 0 || r.top >= innerHeight) return;
+            if (!document.querySelector('.vt-poster')) affiche.classList.add('vt-poster');
+            poserPlongee(plongee(r));
+            racine.classList.add('vt-ressortie');
+            e.viewTransition.finished.finally(() => racine.classList.remove('vt-ressortie'));
         });
 
         // Vague : les cartes visibles se dressent l'une après l'autre, en diagonale depuis le coin en haut à gauche
@@ -346,7 +381,10 @@ function piedDePage($base, $actif, $nav = true) {
             // On commence à charger la grande affiche de la fiche pendant que le serveur répond
             const img = affiche?.querySelector('img');
             if (img?.src.includes('/w342/')) new Image().src = img.src.replace('/w342/', '/w780/');
-            try { sessionStorage.setItem('vt-lien', lien.getAttribute('href')); } catch {}
+            try {
+                sessionStorage.setItem('vt-lien', lien.getAttribute('href'));
+                if (affiche) sessionStorage.setItem('vt-plongee', JSON.stringify({ ...plongee(affiche.getBoundingClientRect()), t: Date.now() }));
+            } catch {}
         });
     }
 
