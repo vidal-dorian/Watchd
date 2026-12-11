@@ -961,14 +961,15 @@ a.notif:active { transform: scale(0.98); }
     overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none;
     margin-bottom: -40px; /* les rangées remontent sur le bas de l'image, comme sur une TV */
 }
-/* Le bas de l'image se fond dans le halo de la page (pas de bord net quand on défile) */
-.hero-scene {
-    position: absolute; inset: 0; will-change: transform, opacity;
-    -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 100%); mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
-}
+.hero-scene { position: absolute; inset: 0; will-change: transform, opacity; }
 .hero-slide { position: absolute; inset: 0; overflow: hidden; will-change: transform; }
 .hero-slide:not(.is-proche) { visibility: hidden; }
-.hero-bg { position: absolute; inset: 0; }
+/* Le bas de l'image se fond dans le halo de la page (pas de bord net quand on défile) ;
+   le masque ne touche que l'image, pas le texte ni les boutons */
+.hero-bg {
+    position: absolute; inset: 0;
+    -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 100%); mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
+}
 .hero-img {
     position: absolute; inset: 0; background: var(--img) center 25% / cover no-repeat;
     transform: scale(1.12); will-change: transform;
@@ -998,15 +999,44 @@ a.notif:active { transform: scale(0.98); }
     background: rgba(255, 255, 255, 0.92); color: #07070a;
     box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
-.hero-dots { position: absolute; z-index: 3; left: 0; right: 0; bottom: 52px; display: flex; justify-content: center; gap: 6px; }
-.hero-dot { position: relative; width: 8px; height: 18px; transition: width 0.5s var(--ease); }
-.hero-dot.is-active { width: 34px; }
-.hero-dot::before, .hero-dot::after { content: ''; position: absolute; left: 0; top: 6px; height: 6px; border-radius: 3px; }
-.hero-dot::before { right: 0; background: rgba(255, 255, 255, 0.32); }
-.hero-dot::after { width: 0; background: #fff; }
-.hero-dot.is-active::after { animation: progression 8s linear forwards; }
-.hero.is-pause .hero-dot.is-active::after, .hero.is-tenu .hero-dot.is-active::after { animation-play-state: paused; }
-@keyframes progression { to { width: 100%; } }
+/* Points dans une pastille de verre ; celui du film affiché s'allonge et se remplit (--p, réglé en JS) */
+.hero-dots {
+    position: absolute; z-index: 3; left: 50%; bottom: 48px; translate: -50% 0;
+    display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5);
+}
+.hero-dot { position: relative; width: 7px; height: 7px; transition: width 0.5s var(--ease); }
+.hero-dot.is-active { width: 30px; }
+.hero-dot::before, .hero-dot::after { content: ''; position: absolute; inset: 0; border-radius: 4px; }
+.hero-dot::before { background: rgba(255, 255, 255, 0.38); }
+.hero-dot::after { background: #fff; transform: scaleX(var(--p, 0)); transform-origin: left; }
+.hero-dot:not(.is-active)::after { transform: scaleX(0); }
+
+/* Badge en verre au-dessus du titre */
+.hero-content .hero-badge {
+    display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px;
+    font-size: 0.66rem; letter-spacing: 0.1em; color: #fff; text-shadow: none;
+    background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+
+/* Bande-annonce : la vidéo recouvre l'image en fondu ; l'interface YouTube est rognée hors cadre */
+.hero-video { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 1.4s ease; container-type: size; }
+.hero-slide.is-video .hero-video { opacity: 1; }
+.hero-video iframe {
+    position: absolute; top: 50%; left: 50%; width: max(100cqw, 177.78cqh); height: max(100cqh, 56.25cqw);
+    translate: -50% -50%; scale: 1.18; border: 0;
+}
+.hero-son {
+    position: absolute; z-index: 3; top: calc(var(--topbar-h) + env(safe-area-inset-top) + 10px); right: var(--gutter);
+    display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #fff;
+    background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    animation: fondu 0.6s ease; transition: transform 0.2s var(--ease), background 0.2s;
+}
+.hero-son:active { transform: scale(0.9); }
+.hero-son[aria-pressed="true"] { background: rgba(255, 255, 255, 0.9); color: #07070a; }
 .hero-fleche { display: none; }
 
 /* --- Rangées horizontales --- */
@@ -1045,7 +1075,8 @@ a.notif:active { transform: scale(0.98); }
     .hero-meta { justify-content: flex-start; font-size: 0.95rem; }
     .hero-desc { display: -webkit-box; max-width: 540px; margin-bottom: 26px; font-size: 1.02rem; line-height: 1.6; color: rgba(255, 255, 255, 0.78); -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
     .hero-voir { height: 54px; padding: 0 32px; font-size: 1rem; }
-    .hero-dots { left: auto; right: var(--gutter); bottom: 176px; justify-content: flex-end; }
+    .hero-dots { left: auto; right: var(--gutter); bottom: 172px; translate: none; }
+    .hero-son { top: calc(var(--topbar-h) + 20px); width: 44px; height: 44px; }
     /* Flèches discrètes sur les bords, visibles au survol */
     .hero-fleche {
         position: absolute; z-index: 3; top: 0; bottom: 120px; display: grid; place-items: center; width: 5vw; min-width: 56px;
@@ -1103,3 +1134,18 @@ a.notif:active { transform: scale(0.98); }
 }
 @keyframes heroPose { from { opacity: 0; transform: scale(1.08); } }
 @keyframes rangeeMonte { from { opacity: 0; transform: translateY(50px); } }
+
+/* Entrée dans une fiche : la fiche n'a pas de barres, celles de la page de départ disparaissent
+   tout de suite au lieu de rester en bandeau flou (verre dépoli figé) pendant la plongée */
+html:has(> body.page-detail)::view-transition-old(topbar),
+html:has(> body.page-detail)::view-transition-old(bottomnav),
+html:has(> body.page-detail)::view-transition-old(nav-pill-haut),
+html:has(> body.page-detail)::view-transition-old(nav-pill-bas),
+html:has(> body.page-detail)::view-transition-old(toolbar) { animation: barreDisparait 0.12s ease-out both; }
+/* Le navigateur recopie le flou d'arrière-plan (backdrop-filter) d'un élément capturé sur son groupe de
+   transition, et ce flou reste actif tant que la transition dure, même quand l'image du groupe s'est effacée :
+   c'était le bandeau flou en haut de la fiche. Les barres gardent leur fond sombre dans la capture. */
+.toolbar { view-transition-name: toolbar; }
+::view-transition-group(topbar), ::view-transition-group(bottomnav), ::view-transition-group(toolbar),
+::view-transition-group(nav-pill-haut), ::view-transition-group(nav-pill-bas) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+@keyframes barreDisparait { to { opacity: 0; } }

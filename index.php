@@ -66,18 +66,22 @@ $heros = count($aVoirAvecImage) >= 3 ? $aVoirAvecImage : $avecImage;
 shuffle($heros);
 $heros = array_slice($heros, 0, 6);
 
-// Logo du titre (comme sur la fiche) s'il est déjà en cache : jamais d'appel à TMDB ici,
-// la fiche préchargée le fournira à la prochaine ouverture
-function logoEnCache($type, $id) {
+// Logo du titre et bande-annonce (comme sur la fiche) s'ils sont déjà en cache : jamais d'appel
+// à TMDB ici, la fiche préchargée les fournira à la prochaine ouverture
+function ficheEnCache($type, $id) {
     $fichier = cheminCacheFiche($type === 'tv' ? 'tv' : 'movie', $id);
-    if (!is_file($fichier)) return null;
-    $api = json_decode((string)@file_get_contents($fichier), true);
+    $api = is_file($fichier) ? json_decode((string)@file_get_contents($fichier), true) : null;
+    $logo = $video = null;
     foreach (['fr', 'en', null] as $langue) {
         foreach ($api['images']['logos'] ?? [] as $l) {
-            if ($langue === null || ($l['iso_639_1'] ?? '') === $langue) return $l['file_path'];
+            if ($langue === null || ($l['iso_639_1'] ?? '') === $langue) { $logo = $l['file_path']; break 2; }
         }
     }
-    return null;
+    foreach ($api['videos']['results'] ?? [] as $v) {
+        if (($v['site'] ?? '') !== 'YouTube' || !in_array($v['type'] ?? '', ['Trailer', 'Teaser'])) continue;
+        if (!$video || (($v['iso_639_1'] ?? '') === 'fr' && $video['iso_639_1'] !== 'fr')) $video = $v;
+    }
+    return ['logo' => $logo, 'video' => $video['key'] ?? null];
 }
 
 // Rangées façon app TV : quelques sélections qui défilent à l'horizontale au-dessus de la collection
@@ -167,14 +171,18 @@ enTete('', 'Watchd', 'collection', [
             <?php foreach ($heros as $i => $h): ?>
                 <?php
                 $meta = array_filter([annee($h['date_sortie']), longueur($h), str_replace(',', ' ·', $h['genres'] ?? '')]);
-                $logo = logoEnCache($h['type'], $h['tmdb_id']);
+                $cache = ficheEnCache($h['type'], $h['tmdb_id']);
+                $logo = $cache['logo'];
                 $lien = 'pages/detailFilm.php?id=' . (int)$h['tmdb_id'] . '&type=' . $h['type'];
                 ?>
                 <article class="hero-slide<?= $i === 0 ? ' is-active' : '' ?>" aria-roledescription="diapositive" aria-label="<?= $i + 1 ?> sur <?= count($heros) ?>"
-                         data-ambiance="<?= e(imageTmdb($h['backdrop_path'], 'w300')) ?>">
-                    <div class="hero-bg"><div class="hero-img" style="--img: url('<?= e(imageTmdb($h['backdrop_path'], 'w1280')) ?>')"></div></div>
+                         data-ambiance="<?= e(imageTmdb($h['backdrop_path'], 'w300')) ?>"<?= $cache['video'] ? ' data-video="' . e($cache['video']) . '"' : '' ?>>
+                    <div class="hero-bg">
+                        <div class="hero-img" style="--img: url('<?= e(imageTmdb($h['backdrop_path'], 'w1280')) ?>')"></div>
+                        <?php if ($cache['video']): ?><div class="hero-video" aria-hidden="true"></div><?php endif; ?>
+                    </div>
                     <div class="hero-content">
-                        <p class="eyebrow"><?= $h['type'] === 'tv' ? 'Série · ' : '' ?><?= ['a_voir' => 'À voir ce soir', 'en_cours' => 'Saison ' . (int)$h['saison'] . ' en cours', 'vu' => 'Déjà vu, à revoir'][$h['statut']] ?></p>
+                        <p class="eyebrow hero-badge"><?= $h['type'] === 'tv' ? 'Série · ' : '' ?><?= ['a_voir' => 'À voir ce soir', 'en_cours' => 'Saison ' . (int)$h['saison'] . ' en cours', 'vu' => 'Déjà vu, à revoir'][$h['statut']] ?></p>
                         <?php if ($logo): ?>
                             <h2 class="hero-titre-logo"><img src="<?= e(imageTmdb($logo, 'w500')) ?>" alt="<?= e($h['titre']) ?>" class="hero-logo" decoding="async"></h2>
                         <?php else: ?>
@@ -194,6 +202,7 @@ enTete('', 'Watchd', 'collection', [
                 </article>
             <?php endforeach; ?>
         </div>
+        <button type="button" class="hero-son" id="heroSon" aria-label="Activer le son de la bande-annonce" aria-pressed="false" hidden><i class="fas fa-volume-xmark"></i></button>
         <?php if (count($heros) > 1): ?>
             <button type="button" class="hero-fleche hero-prec" aria-label="Film précédent"><i class="fas fa-chevron-left"></i></button>
             <button type="button" class="hero-fleche hero-suiv" aria-label="Film suivant"><i class="fas fa-chevron-right"></i></button>
@@ -443,6 +452,9 @@ enTete('', 'Watchd', 'collection', [
         const ambiance = document.getElementById('ambiance');
         const n = slides.length;
         let pos = 0, courant = 0, anim = null, texteVisible = 1;
+        // Temps d'affichage d'un film : 8 s, ou la durée de sa bande-annonce quand elle se lance
+        const DUREE_FILM = 8000;
+        let progres = 0, restant = DUREE_FILM;
         const boucle = d => ((d % n) + n + n / 2) % n - n / 2; // distance la plus courte, entre -n/2 et n/2
         const contenus = slides.map(s => s.querySelector('.hero-content'));
         const images = slides.map(s => s.querySelector('.hero-img'));
@@ -462,7 +474,10 @@ enTete('', 'Watchd', 'collection', [
             if (i === courant) return;
             slides[courant].classList.remove('is-active');
             dots[courant]?.classList.remove('is-active');
+            dots[courant]?.style.setProperty('--p', 0);
             courant = i;
+            progres = 0; restant = DUREE_FILM;
+            arreterVideo();
             hero.classList.add('a-bouge'); // l'entrée de la page ne se rejoue plus
             const s = slides[courant];
             s.classList.add('is-active');
@@ -482,19 +497,110 @@ enTete('', 'Watchd', 'collection', [
                 pos = depart + (cible - depart) * e;
                 placer();
                 if (k < 1) anim = requestAnimationFrame(pas);
-                else { pos = ((Math.round(cible) % n) + n) % n; placer(); }
+                else { pos = ((Math.round(cible) % n) + n) % n; placer(); preparerVideo(); }
             };
             anim = requestAnimationFrame(pas);
         }
+        // ---------- Bande-annonce muette derrière le titre (comme l'app TV) ----------
+        // L'affiche reste seule 2,5 s, puis l'extrait YouTube apparaît en fondu, sans son.
+        // Seulement pour les films dont la fiche est en cache, jamais en mouvement réduit ou économie de données.
+        const heroSon = document.getElementById('heroSon');
+        const bande = { lecteur: null, slide: null, minuteur: null, son: false, api: null };
+        const videosPossibles = !!hero && slides.some(s => s.dataset.video) && !calme && !navigator.connection?.saveData;
+        function chargerApiYoutube() {
+            return bande.api ??= new Promise(ok => {
+                if (window.YT?.Player) return ok(window.YT);
+                const avant = window.onYouTubeIframeAPIReady;
+                window.onYouTubeIframeAPIReady = () => { avant?.(); ok(window.YT); };
+                const script = document.createElement('script');
+                script.src = 'https://www.youtube.com/iframe_api';
+                document.head.append(script);
+            });
+        }
+        function arreterVideo() {
+            clearTimeout(bande.minuteur);
+            const { lecteur, slide } = bande;
+            bande.lecteur = bande.slide = null;
+            if (heroSon) heroSon.hidden = true;
+            if (!slide) return;
+            slide.classList.remove('is-video');
+            // On laisse le fondu se finir avant de retirer le lecteur
+            setTimeout(() => {
+                try { lecteur?.destroy(); } catch {}
+                if (bande.slide !== slide) slide.querySelector('.hero-video')?.replaceChildren();
+            }, 900);
+        }
+        function preparerVideo() {
+            const s = slides[courant];
+            if (!videosPossibles || !s.dataset.video || bande.slide === s) return;
+            arreterVideo();
+            bande.minuteur = setTimeout(async () => {
+                if (slides[courant] !== s) return;
+                const YT = await chargerApiYoutube();
+                if (slides[courant] !== s || bande.slide) return;
+                const cible = document.createElement('div');
+                s.querySelector('.hero-video').replaceChildren(cible);
+                bande.slide = s;
+                bande.lecteur = new YT.Player(cible, {
+                    host: 'https://www.youtube-nocookie.com',
+                    videoId: s.dataset.video,
+                    playerVars: { autoplay: 1, mute: 1, controls: 0, playsinline: 1, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0, modestbranding: 1 },
+                    events: {
+                        onReady: e => {
+                            e.target.mute();
+                            if (bande.son) e.target.unMute();
+                            if (hero.classList.contains('is-pause')) e.target.pauseVideo(); else e.target.playVideo();
+                        },
+                        onStateChange: e => {
+                            if (bande.slide !== s) return;
+                            if (e.data === YT.PlayerState.PLAYING && !s.classList.contains('is-video')) {
+                                // Le temps que le titre YouTube s'efface, puis l'image s'anime
+                                setTimeout(() => {
+                                    if (bande.slide !== s) return;
+                                    s.classList.add('is-video');
+                                    if (heroSon) heroSon.hidden = false;
+                                }, 1200);
+                                // Le film suivant attend la fin de l'extrait (45 s au plus)
+                                const reste = (e.target.getDuration?.() || 45) - (e.target.getCurrentTime?.() || 0);
+                                restant = Math.max(restant, Math.min(45, reste - 1.5) * 1000);
+                            }
+                            if (e.data === YT.PlayerState.ENDED) suivant();
+                        },
+                        onError: () => { if (bande.slide === s) arreterVideo(); },
+                    },
+                });
+            }, 2500);
+        }
+        heroSon?.addEventListener('click', () => {
+            bande.son = !bande.son;
+            heroSon.setAttribute('aria-pressed', bande.son);
+            heroSon.setAttribute('aria-label', bande.son ? 'Couper le son de la bande-annonce' : 'Activer le son de la bande-annonce');
+            heroSon.querySelector('i').className = bande.son ? 'fas fa-volume-high' : 'fas fa-volume-xmark';
+            if (bande.son) bande.lecteur?.unMute?.(); else bande.lecteur?.mute?.();
+        });
+
         const suivant = () => allerA(Math.round(pos) + 1);
         const precedent = () => allerA(Math.round(pos) - 1);
 
         if (hero && n > 1) {
             placer();
-            dots.forEach((d, i) => {
-                d.addEventListener('click', () => allerA(Math.round(pos) + boucle(i - Math.round(pos))));
-                d.addEventListener('animationend', e => { if (e.animationName === 'progression') suivant(); });
-            });
+            dots.forEach((d, i) => d.addEventListener('click', () => allerA(Math.round(pos) + boucle(i - Math.round(pos)))));
+            // La barre du point actif avance d'elle-même jusqu'au film suivant ; elle s'arrête au survol,
+            // au doigt, hors écran ou onglet caché, et finit en même temps que la bande-annonce
+            let dernier = performance.now();
+            const tic = t => {
+                const dt = Math.min(100, t - dernier);
+                dernier = t;
+                const enPause = calme || hero.classList.contains('is-tenu') || hero.classList.contains('is-pause') || document.hidden;
+                if (!enPause && restant > 0) {
+                    progres += (1 - progres) * Math.min(1, dt / restant);
+                    restant -= dt;
+                    if (restant <= 0) suivant();
+                }
+                dots[courant]?.style.setProperty('--p', progres.toFixed(4));
+                requestAnimationFrame(tic);
+            };
+            requestAnimationFrame(tic);
             hero.querySelector('.hero-prec').addEventListener('click', precedent);
             hero.querySelector('.hero-suiv').addEventListener('click', suivant);
             hero.addEventListener('keydown', e => {
@@ -519,6 +625,7 @@ enTete('', 'Watchd', 'collection', [
                     if (Math.abs(dx) < 8) return;
                     depart.glisse = true;
                     cancelAnimationFrame(anim);
+                    arreterVideo();
                     depart.pos = pos;
                     depart.x = e.clientX;
                     hero.classList.add('is-tenu');
@@ -559,11 +666,16 @@ enTete('', 'Watchd', 'collection', [
                 // Le texte s'efface avant que les rangées ne passent dessus
                 texteVisible = Math.max(0, 1 - y / (h * 0.32));
                 placer();
-                hero.classList.toggle('is-pause', y > h * 0.55 || document.hidden);
+                const pause = y > h * 0.55 || document.hidden;
+                if (pause !== hero.classList.contains('is-pause')) {
+                    hero.classList.toggle('is-pause', pause);
+                    try { pause ? bande.lecteur?.pauseVideo?.() : bande.lecteur?.playVideo?.(); } catch {}
+                }
             };
             addEventListener('scroll', () => { if (!prevu) { prevu = true; requestAnimationFrame(surDefilement); } }, { passive: true });
             document.addEventListener('visibilitychange', surDefilement);
             surDefilement();
+            preparerVideo();
         }
 
         // ---------- Rangées ----------
