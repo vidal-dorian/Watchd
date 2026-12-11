@@ -359,6 +359,23 @@ function piedDePage($base, $actif, $nav = true) {
     const baseEntree = racine.classList.contains('avec-generique') ? 0.95 : 0;
     if (!racine.classList.contains('is-retour')) vague(document.querySelectorAll('#grille > .card, #resultats .grid > .card'), baseEntree);
 
+    // Cartes plus bas dans la page : elles se dressent juste avant d'entrer à l'écran
+    if (!calme && 'IntersectionObserver' in window && !racine.classList.contains('is-retour')) {
+        const io = new IntersectionObserver(entrees => {
+            for (const e of entrees) {
+                if (!e.isIntersecting) continue;
+                io.unobserve(e.target);
+                e.target.style.setProperty('--vague', '0s');
+                e.target.classList.add('en-vague');
+                setTimeout(() => e.target.classList.remove('en-vague'), 1200);
+            }
+        }, { rootMargin: '0px 0px 80px 0px' });
+        document.querySelectorAll('#grille > .card').forEach(c => {
+            const r = c.getBoundingClientRect();
+            if (c.hidden || r.top > innerHeight + 80) io.observe(c); // celles déjà à l'écran ont eu leur vague
+        });
+    }
+
     // Fiches visibles préchargées une fois la page posée ; sur PC, aussi celle qu'on survole
     (window.requestIdleCallback ?? (f => setTimeout(f, 800)))(() => prechargerFiches(liensVisibles()), { timeout: 2000 });
     document.addEventListener('pointerover', e => {

@@ -472,13 +472,9 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
             return [Math.round((h * 60 + 360) % 360), Math.round(s * 100), Math.round(l * 100)];
         }
 
-        // Profondeur : l'image, la poussière et le texte bougent à des vitesses différentes.
+        // Profondeur : seule l'image de fond bouge, le texte reste fixe.
         // PC : suit la souris. Téléphone : on fait glisser le doigt sur l'image pour « regarder autour ».
-        const couches = [
-            [detail.querySelector('.detail-bg'), 16, 12],
-            [detail.querySelector('.fx-dust'), -30, -22],
-            [detail.querySelector('.detail-content'), -5, -4],
-        ];
+        const couches = [[detail.querySelector('.detail-bg'), 22, 16]];
         let cx = 0, cy = 0, vx = 0, vy = 0, boucle = 0;
         function anime() {
             cx += (vx - cx) * 0.08; cy += (vy - cy) * 0.08;
