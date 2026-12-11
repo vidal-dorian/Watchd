@@ -1,6 +1,7 @@
 <?php
 // pages/notifications.php - « Arrivées récentes » : tout ce qui est arrivé dernièrement
-// (films importés par Radarr, et toute autre source qui appelle ajouterNotification()).
+// (films importés par Radarr, paquets JDownloader terminés, et toute autre source qui appelle
+// ajouterNotification()).
 require_once __DIR__ . '/../modele/connexionBd.php';
 require_once __DIR__ . '/../modele/notifications.php';
 require_once __DIR__ . '/layout.php';
@@ -25,7 +26,7 @@ function quand($date) {
 }
 
 // Icône selon le type (un nouveau type de notification = une ligne ici)
-$icones = ['arrivee' => 'fa-circle-down', 'test' => 'fa-plug-circle-check'];
+$icones = ['arrivee' => 'fa-circle-down', 'test' => 'fa-plug-circle-check', 'telechargement' => 'fa-hard-drive'];
 
 enTete('../', 'Arrivées - Watchd', 'arrivees');
 ?>
@@ -39,17 +40,19 @@ enTete('../', 'Arrivées - Watchd', 'arrivees');
     <div class="empty">
         <i class="fas fa-bell"></i>
         <strong>Rien de neuf pour l'instant</strong>
-        Les films qui arrivent dans ta bibliothèque apparaîtront ici.
+        Les films qui arrivent dans ta bibliothèque et les téléchargements terminés sur le NAS apparaîtront ici.
     </div>
 <?php else: ?>
     <ul class="notifs">
         <?php foreach ($notifs as $i => $n): ?>
             <?php
             $lien = $n['tmdb_id'] ? 'detailFilm.php?id=' . (int)$n['tmdb_id'] . '&type=' . ($n['media_type'] === 'tv' ? 'tv' : 'movie') : null;
+            $vt = (bool)$lien;  // l'affiche s'envole vers la fiche
+            if (!$lien && $n['source'] === 'jdownloader') $lien = 'telechargements.php';
             $balise = $lien ? 'a' : 'div';
             ?>
             <li style="--i: <?= min($i, 12) ?>">
-                <<?= $balise ?> class="notif<?= $n['lu'] ? '' : ' is-new' ?>"<?= $lien ? ' href="' . e($lien) . '" data-vt' : '' ?>>
+                <<?= $balise ?> class="notif<?= $n['lu'] ? '' : ' is-new' ?>"<?= $lien ? ' href="' . e($lien) . '"' . ($vt ? ' data-vt' : '') : '' ?>>
                     <span class="notif-visuel">
                         <?php if ($n['image']): imgAffiche($n['image']); else: ?>
                             <i class="fas <?= $icones[$n['type']] ?? 'fa-bell' ?>"></i>

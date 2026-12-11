@@ -3,3 +3,4 @@ secrets.php
 data/*.sqlite
 data/nas_cache.json
 data/cache/
+data/jdownloader_suivi.json

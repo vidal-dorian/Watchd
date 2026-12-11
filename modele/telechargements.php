@@ -7,6 +7,8 @@
 require_once __DIR__ . '/../secrets.php';
 require_once __DIR__ . '/acces.php';
 require_once __DIR__ . '/jdownloader.php';
+require_once __DIR__ . '/connexionBd.php';
+require_once __DIR__ . '/suiviTelechargements.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -30,6 +32,8 @@ function lireLiens($texte) {
 
 try {
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+        // La page est ouverte : c'est le bon moment pour repérer les paquets terminés (au plus 1 fois/min)
+        verifierTelechargementsTermines($pdo);
         repondre(200, [
             'success'         => true,
             'joignable'       => true,
@@ -47,6 +51,9 @@ try {
     $req = json_decode(file_get_contents('php://input'), true);
     if (!is_array($req)) repondre(400, ['success' => false, 'message' => 'JSON invalide']);
     $ids = jdIds($req['ids'] ?? []);
+    // Avant de retirer quoi que ce soit de la liste, on note ce qui est terminé : sinon un paquet
+    // fini puis retiré dans la même minute ne serait jamais notifié
+    if (in_array($req['action'] ?? '', ['retirer', 'nettoyer'], true)) verifierTelechargementsTermines($pdo, true);
 
     switch ($req['action'] ?? '') {
         case 'ajouter':

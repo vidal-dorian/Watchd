@@ -310,6 +310,30 @@ function piedDePage($base, $actif, $nav = true) {
         try { nbAvant = sessionStorage.getItem('nb-badge'); sessionStorage.setItem('nb-badge', nbBadge); } catch {}
         if (nbBadge && nbBadge !== nbAvant) badges.forEach(b => b.classList.add('is-nouveau'));
 
+<?php if (defined('JDOWNLOADER_URL') && JDOWNLOADER_URL !== ''): ?>
+        // Téléchargements JDownloader terminés : vérification en arrière-plan (le serveur ne
+        // regarde vraiment qu'une fois par minute), puis badge mis à jour sans recharger la page
+        const majBadge = nb => {
+            const texte = nb > 9 ? '9+' : String(nb);
+            document.querySelectorAll('a[href$="pages/notifications.php"]').forEach(lien => {
+                let b = lien.querySelector('.nav-badge');
+                if (!nb) { b?.remove(); return; }
+                if (b?.textContent === texte) return;
+                if (!b) { b = document.createElement('span'); b.className = 'nav-badge'; lien.append(b); }
+                b.textContent = texte;
+                b.setAttribute('aria-label', nb + ' non lue' + (nb > 1 ? 's' : ''));
+                b.classList.remove('is-nouveau'); void b.offsetWidth; b.classList.add('is-nouveau');
+            });
+            try { sessionStorage.setItem('nb-badge', nb ? texte : ''); } catch {}
+        };
+        (window.requestIdleCallback ?? (f => setTimeout(f, 1000)))(() => {
+            fetch(RACINE + 'modele/verifierTelechargements.php', { method: 'POST', cache: 'no-store' })
+                .then(r => r.ok ? r.json() : null)
+                .then(d => { if (d?.nouvelles > 0) majBadge(d.nonLues); })
+                .catch(() => {});
+        }, { timeout: 3000 });
+<?php endif; ?>
+
         // L'affiche cliquée « s'envole » vers la fiche (View Transitions, navigateurs compatibles).
         // Un seul élément peut porter le nom à la fois, sinon le navigateur annule la transition.
         document.addEventListener('click', e => {
