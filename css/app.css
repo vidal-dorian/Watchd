@@ -48,15 +48,20 @@ img { display: block; max-width: 100%; }
 .eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent-2); }
 
 /* ---------- AMBIANCE : halo coloré flouté derrière la page ---------- */
+/* Dessiné en petit (1/8) puis agrandi : même rendu, mais le flou porte sur 64 fois moins de pixels.
+   Changer d'image ne fige plus l'écran pendant le carrousel. */
 .ambiance {
-    position: fixed; inset: -15%; z-index: -1; pointer-events: none;
+    position: fixed; z-index: -1; pointer-events: none;
+    left: 50%; top: 50%; width: calc(130vw / 8); height: calc(130vh / 8);
+    translate: -50% -50%; scale: 8;
     background: center / cover no-repeat;
-    filter: blur(90px) saturate(1.7);
+    filter: blur(11px) saturate(1.7);
     opacity: 0.32;
     -webkit-mask-image: linear-gradient(to bottom, #000 20%, transparent 75%);
     mask-image: linear-gradient(to bottom, #000 20%, transparent 75%);
-    transition: background-image 1.2s ease;
+    transition: opacity 1.2s ease;
 }
+.ambiance.ambiance-entre { opacity: 0; }
 
 /* ---------- BARRE DU HAUT ---------- */
 .topbar {
@@ -962,7 +967,9 @@ a.notif:active { transform: scale(0.98); }
     margin-bottom: -40px; /* les rangées remontent sur le bas de l'image, comme sur une TV */
 }
 .hero-scene { position: absolute; inset: 0; will-change: transform, opacity; }
-.hero-slide { position: absolute; inset: 0; overflow: hidden; will-change: transform; }
+.hero-slide { position: absolute; inset: 0; overflow: hidden; will-change: transform; box-shadow: -24px 0 60px rgba(0, 0, 0, 0.5); }
+/* L'image qui se fait recouvrir s'assombrit (--sombre, réglé en JS) */
+.hero-bg::after { content: ''; position: absolute; inset: 0; background: #000; opacity: var(--sombre, 0); pointer-events: none; }
 .hero-slide:not(.is-proche) { visibility: hidden; }
 /* Le bas de l'image se fond dans le halo de la page (pas de bord net quand on défile) ;
    le masque ne touche que l'image, pas le texte ni les boutons */
@@ -986,6 +993,18 @@ a.notif:active { transform: scale(0.98); }
     position: absolute; z-index: 1; left: var(--gutter); right: var(--gutter); bottom: 84px;
     display: flex; flex-direction: column; align-items: center; text-align: center;
 }
+/* Texte : il s'efface vite vers la gauche quand on change de film, et revient en douceur, élément par élément,
+   une fois la nouvelle image posée (classe texte-visible). --texte : fondu quand on défile la page */
+.hero-content { opacity: var(--texte, 1); }
+.hero-content > * { opacity: 0; translate: -28px 0; transition: opacity 0.2s ease, translate 0.25s ease-in; }
+.hero-slide.texte-visible .hero-content > * { opacity: 1; translate: 0 0; transition: opacity 0.7s ease, translate 0.9s var(--ease); }
+.hero-slide.texte-visible .hero-content > :nth-child(2) { transition-delay: 0.07s; }
+.hero-slide.texte-visible .hero-content > :nth-child(3) { transition-delay: 0.14s; }
+.hero-slide.texte-visible .hero-content > :nth-child(4) { transition-delay: 0.21s; }
+.hero-slide.texte-visible .hero-content > :nth-child(5) { transition-delay: 0.28s; }
+/* Sans texte, l'image respire : le dégradé de lisibilité s'allège */
+.hero-slide::after { opacity: 0.45; transition: opacity 0.5s ease; }
+.hero-slide.texte-visible::after { opacity: 1; transition-duration: 0.9s; }
 .hero-content .eyebrow { margin-bottom: 10px; color: rgba(255, 255, 255, 0.8); text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6); }
 .hero-titre-logo { display: flex; justify-content: center; width: 100%; margin-bottom: 12px; }
 .hero-logo { max-width: min(78%, 300px); max-height: 110px; object-fit: contain; filter: drop-shadow(0 4px 24px rgba(0, 0, 0, 0.55)); }
@@ -1125,12 +1144,6 @@ a.notif:active { transform: scale(0.98); }
     html:not(.is-retour) .hero:not(.a-bouge) .hero-slide.is-active .hero-content > :nth-child(5) { animation-delay: calc(var(--d0) + 0.57s); }
     html:not(.is-retour) .hero-dots { animation: fondu 0.8s ease backwards; animation-delay: calc(var(--d0) + 0.7s); }
     html:not(.is-retour) .rangee { animation: rangeeMonte 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--d0) + 0.45s + var(--r, 0) * 0.08s); }
-    /* Changement de film : le texte du nouveau arrive juste après l'image */
-    .hero-slide.vient-darriver .hero-content > * { animation: glisser 0.7s var(--ease) backwards; }
-    .hero-slide.vient-darriver .hero-content > :nth-child(2) { animation-delay: 0.06s; }
-    .hero-slide.vient-darriver .hero-content > :nth-child(3) { animation-delay: 0.12s; }
-    .hero-slide.vient-darriver .hero-content > :nth-child(4) { animation-delay: 0.18s; }
-    .hero-slide.vient-darriver .hero-content > :nth-child(5) { animation-delay: 0.24s; }
 }
 @keyframes heroPose { from { opacity: 0; transform: scale(1.08); } }
 @keyframes rangeeMonte { from { opacity: 0; transform: translateY(50px); } }

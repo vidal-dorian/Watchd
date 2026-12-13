@@ -175,7 +175,7 @@ enTete('', 'Watchd', 'collection', [
                 $logo = $cache['logo'];
                 $lien = 'pages/detailFilm.php?id=' . (int)$h['tmdb_id'] . '&type=' . $h['type'];
                 ?>
-                <article class="hero-slide<?= $i === 0 ? ' is-active' : '' ?>" aria-roledescription="diapositive" aria-label="<?= $i + 1 ?> sur <?= count($heros) ?>"
+                <article class="hero-slide<?= $i === 0 ? ' is-active texte-visible' : '' ?>" aria-roledescription="diapositive" aria-label="<?= $i + 1 ?> sur <?= count($heros) ?>"
                          data-ambiance="<?= e(imageTmdb($h['backdrop_path'], 'w300')) ?>"<?= $cache['video'] ? ' data-video="' . e($cache['video']) . '"' : '' ?>>
                     <div class="hero-bg">
                         <div class="hero-img" style="--img: url('<?= e(imageTmdb($h['backdrop_path'], 'w1280')) ?>')"></div>
@@ -443,30 +443,39 @@ enTete('', 'Watchd', 'collection', [
         sagaDialog.addEventListener('close', () => store.del('watchd_saga'));
 
         // ---------- Carrousel façon app TV ----------
-        // pos = film affiché (décimal pendant un glissement). Chaque diapositive se place selon sa distance
-        // à pos, en boucle ; son image glisse moitié moins vite (parallaxe). La barre de progression
-        // du point actif déclenche le film suivant, et se met en pause au survol, au doigt ou hors écran.
+        // pos = film affiché (décimal pendant un glissement). Comme sur l'Apple TV : le texte s'efface,
+        // le film suivant arrive par la droite et recouvre l'ancien, qui recule un peu et s'assombrit,
+        // puis le texte du nouveau revient après une courte pause. La barre de progression du point actif
+        // déclenche le film suivant, et se met en pause au survol, au doigt ou hors écran.
         const hero = document.getElementById('hero');
         const slides = [...document.querySelectorAll('.hero-slide')];
         const dots = [...document.querySelectorAll('.hero-dot')];
         const ambiance = document.getElementById('ambiance');
         const n = slides.length;
-        let pos = 0, courant = 0, anim = null, texteVisible = 1;
+        let pos = 0, courant = 0, anim = null, minuteurTexte = null;
         // Temps d'affichage d'un film : 8 s, ou la durée de sa bande-annonce quand elle se lance
         const DUREE_FILM = 8000;
         let progres = 0, restant = DUREE_FILM;
         const boucle = d => ((d % n) + n + n / 2) % n - n / 2; // distance la plus courte, entre -n/2 et n/2
-        const contenus = slides.map(s => s.querySelector('.hero-content'));
         const images = slides.map(s => s.querySelector('.hero-img'));
         function placer() {
             slides.forEach((s, i) => {
                 const d = n > 1 ? boucle(i - pos) : 0, ad = Math.abs(d);
                 s.classList.toggle('is-proche', ad < 1);
                 if (ad >= 1) return;
-                s.style.translate = `${(d * 100).toFixed(3)}% 0`;
-                images[i].style.translate = `${(-d * 50).toFixed(3)}% 0`;
-                contenus[i].style.opacity = (Math.max(0, 1 - ad * 2.2) * texteVisible).toFixed(3);
-                contenus[i].style.translate = `${(-d * 18).toFixed(2)}% 0`;
+                if (d >= 0) {
+                    // À droite : arrive par-dessus avec un bord net, l'image glisse un peu moins vite que le cadre
+                    s.style.translate = `${(d * 100).toFixed(3)}% 0`;
+                    s.style.zIndex = 2;
+                    s.style.setProperty('--sombre', 0);
+                    images[i].style.translate = `${(-d * 14).toFixed(3)}% 0`;
+                } else {
+                    // À gauche : reste dessous, recule d'un quart et s'assombrit
+                    s.style.translate = `${(d * 28).toFixed(3)}% 0`;
+                    s.style.zIndex = 1;
+                    s.style.setProperty('--sombre', (ad * 0.8).toFixed(3));
+                    images[i].style.translate = '0 0';
+                }
             });
         }
         function activer(i) {
@@ -481,23 +490,52 @@ enTete('', 'Watchd', 'collection', [
             hero.classList.add('a-bouge'); // l'entrée de la page ne se rejoue plus
             const s = slides[courant];
             s.classList.add('is-active');
-            s.classList.remove('vient-darriver'); void s.offsetWidth; s.classList.add('vient-darriver');
             dots[courant]?.classList.add('is-active');
-            if (ambiance) ambiance.style.backgroundImage = `url("${s.dataset.ambiance}")`;
         }
-        // Glissement vers une cible : décélération longue (courbe des transitions d'Apple TV)
-        function allerA(cible, duree = 900) {
+        // Halo de couleur : la nouvelle image arrive sur un second calque en fondu d'opacité. Faire
+        // glisser background-image d'une image à l'autre redessinait le gros flou à chaque image (~1 s figée)
+        let halo = ambiance;
+        function changerAmbiance(url) {
+            if (!halo || halo.dataset.url === url) return;
+            const nouveau = halo.cloneNode(false);
+            nouveau.removeAttribute('id');
+            nouveau.dataset.url = url;
+            nouveau.style.backgroundImage = `url("${url}")`;
+            nouveau.classList.add('ambiance-entre');
+            halo.after(nouveau);
+            const ancien = halo;
+            halo = nouveau;
+            requestAnimationFrame(() => requestAnimationFrame(() => nouveau.classList.remove('ambiance-entre')));
+            setTimeout(() => { if (ancien !== halo) ancien.remove(); }, 1400);
+        }
+        if (ambiance) ambiance.dataset.url = slides[0]?.dataset.ambiance ?? '';
+
+        // Texte : il part tout de suite (vers la gauche), et revient une fois l'image posée
+        function cacherTexte() {
+            clearTimeout(minuteurTexte);
+            slides.forEach(s => s.classList.remove('texte-visible'));
+        }
+        function montrerTexte(delai = 700) {
+            clearTimeout(minuteurTexte);
+            // Le halo de couleur derrière la page suit le film une fois l'image posée : le redessiner
+            // (gros flou) pendant le glissement faisait sauter des images
+            changerAmbiance(slides[courant].dataset.ambiance);
+            minuteurTexte = setTimeout(() => slides[courant].classList.add('texte-visible'), calme ? 0 : delai);
+        }
+        // Glissement vers une cible : départ vif, arrivée douce
+        function allerA(cible, duree = 650) {
             cancelAnimationFrame(anim);
+            cacherTexte();
             activer(Math.round(cible));
-            if (calme) { pos = cible; placer(); return; }
+            if (calme) { pos = ((Math.round(cible) % n) + n) % n; placer(); montrerTexte(); return; }
             const depart = pos, t0 = performance.now();
             const pas = t => {
                 const k = Math.min(1, (t - t0) / duree);
-                const e = 1 - Math.pow(1 - k, 4);
+                const e = 1 - Math.pow(1 - k, 3);
                 pos = depart + (cible - depart) * e;
                 placer();
                 if (k < 1) anim = requestAnimationFrame(pas);
-                else { pos = ((Math.round(cible) % n) + n) % n; placer(); preparerVideo(); }
+                else { pos = ((Math.round(cible) % n) + n) % n; placer(); montrerTexte(); preparerVideo(); }
             };
             anim = requestAnimationFrame(pas);
         }
@@ -625,6 +663,7 @@ enTete('', 'Watchd', 'collection', [
                     if (Math.abs(dx) < 8) return;
                     depart.glisse = true;
                     cancelAnimationFrame(anim);
+                    cacherTexte();
                     arreterVideo();
                     depart.pos = pos;
                     depart.x = e.clientX;
@@ -642,10 +681,11 @@ enTete('', 'Watchd', 'collection', [
                 hero.classList.remove('is-tenu');
                 if (!d.glisse) return;
                 finGlisse = performance.now();
-                const vite = Math.abs(d.vx ?? 0) > 0.35;
-                let cible = vite ? (d.vx < 0 ? Math.floor(pos) + 1 : Math.ceil(pos) - 1) : Math.round(pos);
-                if (Math.abs(cible - d.pos) > 1) cible = d.pos + Math.sign(cible - d.pos);
-                allerA(cible, 650);
+                // Un geste vif, ou un tiers de l'écran parcouru, suffit pour changer de film
+                const ecart = pos - d.pos;
+                const vite = Math.abs(d.vx ?? 0) > 0.35 && Math.sign(-d.vx) === Math.sign(ecart);
+                const cible = (vite || Math.abs(ecart) > 0.3) ? Math.round(d.pos) + Math.sign(ecart) : Math.round(d.pos);
+                allerA(cible, 250 + 450 * Math.min(1, Math.abs(cible - pos)));
             };
             hero.addEventListener('pointerup', lacher);
             hero.addEventListener('pointercancel', lacher);
@@ -664,8 +704,7 @@ enTete('', 'Watchd', 'collection', [
                 if (!calme) scene.style.translate = `0 ${(y * 0.42).toFixed(1)}px`;
                 scene.style.opacity = (1 - Math.min(0.9, y / h * 1.1)).toFixed(3);
                 // Le texte s'efface avant que les rangées ne passent dessus
-                texteVisible = Math.max(0, 1 - y / (h * 0.32));
-                placer();
+                hero.style.setProperty('--texte', Math.max(0, 1 - y / (h * 0.32)).toFixed(3));
                 const pause = y > h * 0.55 || document.hidden;
                 if (pause !== hero.classList.contains('is-pause')) {
                     hero.classList.toggle('is-pause', pause);
