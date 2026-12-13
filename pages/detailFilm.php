@@ -198,7 +198,11 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
                 </div>
             <?php endif; ?>
         </div>
+        <div class="fiche-voile" aria-hidden="true"></div>
+        <button type="button" class="fiche-fleche fiche-prec" aria-label="Film précédent" hidden><i class="fas fa-chevron-left"></i></button>
+        <button type="button" class="fiche-fleche fiche-suiv" aria-label="Film suivant" hidden><i class="fas fa-chevron-right"></i></button>
     </main>
+    <div class="fiche-voisine" id="ficheVoisine" aria-hidden="true"><div class="fv-img"></div><div class="fv-ombre"></div></div>
 
     <dialog class="sheet" id="infosDialog" aria-labelledby="infosTitre">
         <div class="sheet-grab"></div>
@@ -395,7 +399,7 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
         // Profondeur : seule l'image de fond bouge, le texte reste fixe.
         // PC : suit la souris. Téléphone : on fait glisser le doigt sur l'image pour « regarder autour ».
         const couches = [[detail.querySelector('.detail-bg'), 10, 14]];
-        let cx = 0, cy = 0, vx = 0, vy = 0, boucle = 0;
+        let cx = 0, cy = 0, vx = 0, vy = 0, boucle = 0, glisseFiche = false;
         function anime() {
             cx += (vx - cx) * 0.08; cy += (vy - cy) * 0.08;
             couches.forEach(([el, ax, ay]) => el && (el.style.translate = `${(cx * ax).toFixed(2)}px ${(cy * ay).toFixed(2)}px`));
@@ -416,12 +420,162 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
                     if (actif) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }
                 }, { passive: true });
                 detail.addEventListener('touchmove', e => {
-                    if (actif) viser((e.touches[0].clientX - x0) / 130, (e.touches[0].clientY - y0) / 170);
+                    if (actif && !glisseFiche) viser((e.touches[0].clientX - x0) / 130, (e.touches[0].clientY - y0) / 170);
                 }, { passive: true });
                 const lacher = () => { if (actif) { actif = false; viser(0, 0); } };
                 detail.addEventListener('touchend', lacher);
                 detail.addEventListener('touchcancel', lacher);
             }
+        }
+
+        // ---------- Films voisins : glisser vers la fiche d'à côté, comme dans le carrousel ----------
+        // La liste vient de la page d'où l'on a ouvert la fiche (même rangée, grille filtrée ou carrousel).
+        {
+            let voisins = [];
+            try { voisins = JSON.parse(sessionStorage.getItem('vt-voisins')) || []; } catch {}
+            const cle = u => { const x = new URL(u, location.href); return (x.searchParams.get('type') === 'tv' ? 'tv' : 'movie') + ':' + (+x.searchParams.get('id')); };
+            const ici = voisins.findIndex(v => cle(v.h) === cle(location.href));
+            const voisinDe = sens => ici < 0 ? null : voisins[ici + sens] ?? null;
+            const paysage = matchMedia('(min-width: 768px) and (orientation: landscape)');
+            const imageDe = v => paysage.matches ? (v.f || v.p) : (v.p || v.f);
+            const couche = document.getElementById('ficheVoisine');
+            const voile = detail.querySelector('.fiche-voile');
+            const fleches = { '-1': detail.querySelector('.fiche-prec'), '1': detail.querySelector('.fiche-suiv') };
+
+            if (ici >= 0) {
+                [-1, 1].forEach(sens => {
+                    const v = voisinDe(sens);
+                    if (!v) return;
+                    fleches[sens].hidden = false;
+                    fleches[sens].addEventListener('click', () => partir(sens, 0, 700));
+                    // Images et fiche du voisin prêtes avant le geste
+                    (window.requestIdleCallback ?? setTimeout)(() => {
+                        new Image().src = imageDe(v);
+                        if (typeof prechargerFiches === 'function') prechargerFiches([{ href: v.h }]);
+                    });
+                });
+            }
+
+            let k = 0, sensCourant = 0, anim = 0, parti = false;
+            function preparer(sens) {
+                if (sens === sensCourant) return;
+                sensCourant = sens;
+                const v = voisinDe(sens);
+                couche.classList.toggle('is-visible', !!v);
+                if (!v) return;
+                couche.querySelector('.fv-img').style.backgroundImage = `url("${imageDe(v)}")`;
+                // Vers la droite (suivant) la voisine passe par-dessus ; vers la gauche, la fiche part par-dessus elle
+                couche.style.zIndex = sens > 0 ? 3 : 1;
+                detail.style.zIndex = sens > 0 ? 1 : 2;
+                detail.style.position = 'relative';
+            }
+            // k : 0 = fiche actuelle, 1 = voisine en plein écran ; sens : 1 suivant, -1 précédent
+            function poser() {
+                const a = Math.abs(k), sens = Math.sign(k) || sensCourant;
+                if (sens > 0) {
+                    couche.style.translate = `${((1 - a) * 100).toFixed(3)}% 0`;
+                    couche.style.setProperty('--sombre', 0);
+                    detail.style.translate = `${(-a * 30).toFixed(3)}% 0`;
+                    voile.style.setProperty('--sombre', (a * 0.75).toFixed(3));
+                } else {
+                    detail.style.translate = `${(a * 100).toFixed(3)}% 0`;
+                    voile.style.setProperty('--sombre', 0);
+                    couche.style.translate = `${(-(1 - a) * 30).toFixed(3)}% 0`;
+                    couche.style.setProperty('--sombre', ((1 - a) * 0.75).toFixed(3));
+                }
+            }
+            function versK(cible, duree, fin) {
+                cancelAnimationFrame(anim);
+                const depart = k, t0 = performance.now();
+                const pas = t => {
+                    const p = calme ? 1 : Math.min(1, (t - t0) / duree);
+                    k = depart + (cible - depart) * (1 - Math.pow(1 - p, 3));
+                    poser();
+                    if (p < 1) anim = requestAnimationFrame(pas); else fin?.();
+                };
+                anim = requestAnimationFrame(pas);
+            }
+            function partir(sens, depuis = 0, duree = 450) {
+                const v = voisinDe(sens);
+                if (!v || parti) return;
+                parti = true;
+                if (!depuis) { preparer(sens); detail.classList.add('glisse'); }
+                versK(sens, duree, () => {
+                    try {
+                        sessionStorage.setItem('vt-glisse', Date.now());
+                        sessionStorage.setItem('vt-lien', v.r);
+                    } catch {}
+                    racine.classList.add('vt-glisse');
+                    location.replace(v.h);
+                });
+            }
+            function revenir() {
+                versK(0, 260, () => {
+                    detail.classList.remove('glisse');
+                    detail.style.translate = couche.style.translate = '';
+                    couche.classList.remove('is-visible');
+                    sensCourant = 0;
+                });
+            }
+            // Retour arrière sur cette page après être partie : on remet tout en place
+            addEventListener('pageshow', e => {
+                if (!e.persisted || !parti) return;
+                parti = false; k = 0; poser(); revenir();
+                racine.classList.remove('vt-glisse');
+            });
+
+            // Clavier (PC)
+            addEventListener('keydown', e => {
+                if (ici < 0 || document.querySelector('dialog[open]') || e.target.closest?.('input, textarea')) return;
+                if (e.key === 'ArrowRight') partir(1, 0, 700);
+                if (e.key === 'ArrowLeft') partir(-1, 0, 700);
+            });
+
+            // Doigt (ou souris) : la voisine suit le geste ; un tiers d'écran ou un geste vif suffit
+            let geste = null, finGeste = 0;
+            detail.addEventListener('click', e => {
+                if (performance.now() - finGeste < 350) { e.preventDefault(); e.stopPropagation(); }
+            }, { capture: true });
+            detail.addEventListener('pointerdown', e => {
+                if (ici < 0 || parti || e.button !== 0 || e.target.closest('.cast, dialog, input, textarea')) return;
+                geste = { x: e.clientX, y: e.clientY, id: e.pointerId, actif: false, vx: 0, t: performance.now(), dx: e.clientX };
+            });
+            detail.addEventListener('pointermove', e => {
+                if (!geste || e.pointerId !== geste.id) return;
+                const dx = e.clientX - geste.x, dy = e.clientY - geste.y;
+                if (!geste.actif) {
+                    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { geste = null; return; }
+                    if (Math.abs(dx) < 10) return;
+                    geste.actif = true;
+                    geste.x = e.clientX;
+                    glisseFiche = true;
+                    viser(0, 0);
+                    cancelAnimationFrame(anim);
+                    detail.classList.add('glisse');
+                    detail.setPointerCapture(e.pointerId);
+                }
+                const brut = -(e.clientX - geste.x) / innerWidth;
+                const sens = Math.sign(brut) || 1;
+                preparer(sens);
+                // Pas de voisin de ce côté : la fiche résiste un peu
+                k = voisinDe(sens) ? Math.max(-1, Math.min(1, brut)) : sens * Math.min(0.08, Math.abs(brut) * 0.25);
+                poser();
+                const t = performance.now();
+                geste.vx = (e.clientX - geste.dx) / Math.max(1, t - geste.t);
+                geste.dx = e.clientX; geste.t = t;
+            });
+            const lacher = () => {
+                if (!geste) return;
+                const g = geste; geste = null; glisseFiche = false;
+                if (!g.actif) return;
+                finGeste = performance.now();
+                const sens = Math.sign(k);
+                const vite = Math.abs(g.vx) > 0.35 && Math.sign(-g.vx) === sens;
+                if (sens && voisinDe(sens) && (vite || Math.abs(k) > 0.3)) partir(sens, k, 200 + 250 * (1 - Math.abs(k)));
+                else revenir();
+            };
+            detail.addEventListener('pointerup', lacher);
+            detail.addEventListener('pointercancel', lacher);
         }
 
         // Petite gerbe d'étincelles autour d'un bouton (film vu, ajouté à la liste)

@@ -134,6 +134,14 @@ function enTete($base, $titre, $actif, $opts = []) {
                 ?? performance.getEntriesByType('navigation')[0]?.type;
             // Aller vers une fiche : les mesures viennent de la page d'où l'on part
             if (document.body.classList.contains('page-detail')) {
+                // Arrivée depuis la fiche voisine (glissement) : l'image est déjà à l'écran, simple fondu
+                let g = 0;
+                try { g = +sessionStorage.getItem('vt-glisse'); sessionStorage.removeItem('vt-glisse'); } catch {}
+                if (g && Date.now() - g < 5000) {
+                    racine.classList.add('vt-glisse');
+                    e.viewTransition.finished.finally(() => racine.classList.remove('vt-glisse'));
+                    return;
+                }
                 let p = null;
                 try { p = JSON.parse(sessionStorage.getItem('vt-plongee')); sessionStorage.removeItem('vt-plongee'); } catch {}
                 if (p && Date.now() - p.t < 8000 && type !== 'traverse' && type !== 'back_forward') {
@@ -388,6 +396,14 @@ function piedDePage($base, $actif, $nav = true) {
             try {
                 sessionStorage.setItem('vt-lien', lien.getAttribute('href'));
                 sessionStorage.setItem('vt-zone', lien.closest('.rangee, #grille, .hero')?.id ?? '');
+                // Films voisins (même rangée, grille filtrée ou carrousel) : sur la fiche, on glisse de l'un à l'autre
+                const groupe = lien.closest('.rangee-piste, .grid, .hero');
+                if (groupe && lien.dataset.affiche !== undefined) {
+                    const voisins = [...groupe.querySelectorAll('a[data-vt][data-affiche]')]
+                        .filter(a => !a.closest('[hidden]'))
+                        .map(a => ({ h: a.href, r: a.getAttribute('href'), p: a.dataset.affiche, f: a.dataset.fond }));
+                    sessionStorage.setItem('vt-voisins', JSON.stringify(voisins));
+                } else sessionStorage.removeItem('vt-voisins');
                 if (affiche) sessionStorage.setItem('vt-plongee', JSON.stringify({ ...plongee(affiche.getBoundingClientRect()), t: Date.now() }));
             } catch {}
         });

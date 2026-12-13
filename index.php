@@ -136,6 +136,11 @@ function carteSaga($s) {
     </button>
 <?php }
 
+// Images de la fiche (mêmes tailles que detailFilm.php) : la fiche voisine glisse avec elles
+function attrsVoisin($f) {
+    return sprintf('data-affiche="%s" data-fond="%s"', e(imageTmdb($f['poster_path'], 'w780')), e(imageTmdb($f['backdrop_path'], 'original')));
+}
+
 function carteFilm($f) {
     $vu = $f['statut'] === 'vu';
     $enCours = $f['statut'] === 'en_cours';
@@ -144,7 +149,7 @@ function carteFilm($f) {
     $meta = array_filter([annee($f['date_sortie']), longueur($f)]);
     $note = noteFmt($f['note_tmdb']);
     ?>
-    <a href="pages/detailFilm.php?id=<?= (int)$f['tmdb_id'] ?>&amp;type=<?= $f['type'] ?>" class="card<?= $vu ? ' is-vu' : '' ?><?= $tv ? ' is-serie' : '' ?>" data-vt
+    <a href="pages/detailFilm.php?id=<?= (int)$f['tmdb_id'] ?>&amp;type=<?= $f['type'] ?>" class="card<?= $vu ? ' is-vu' : '' ?><?= $tv ? ' is-serie' : '' ?>" data-vt <?= attrsVoisin($f) ?>
        <?= attrsFiltre([$f['titre']], $f['genres'] ?? '', $f['duree'], $f['statut'] === 'a_voir', $vu, $f['type'], $enCours) ?>>
         <div class="poster">
             <?php if ($img): imgAffiche($img); else: ?><span class="poster-empty"><?= e($f['titre']) ?></span><?php endif; ?>
@@ -194,7 +199,7 @@ enTete('', 'Watchd', 'collection', [
                         </p>
                         <p class="hero-desc"><?= e($h['synopsis']) ?></p>
                         <div class="hero-actions">
-                            <a href="<?= e($lien) ?>" class="btn btn-primary hero-voir" data-vt draggable="false">
+                            <a href="<?= e($lien) ?>" class="btn btn-primary hero-voir" data-vt <?= attrsVoisin($h) ?> draggable="false">
                                 <i class="fas fa-play"></i> Voir la fiche
                             </a>
                         </div>
@@ -461,19 +466,20 @@ enTete('', 'Watchd', 'collection', [
         function placer() {
             slides.forEach((s, i) => {
                 const d = n > 1 ? boucle(i - pos) : 0, ad = Math.abs(d);
-                s.classList.toggle('is-proche', ad < 1);
-                if (ad >= 1) return;
+                // Cartes : la courante, et ses voisines qui dépassent dans les marges
+                s.classList.toggle('is-proche', ad < 2);
+                if (ad >= 2) return;
                 if (d >= 0) {
                     // À droite : arrive par-dessus avec un bord net, l'image glisse un peu moins vite que le cadre
-                    s.style.translate = `${(d * 100).toFixed(3)}% 0`;
-                    s.style.zIndex = 2;
+                    s.style.translate = `calc(${d.toFixed(4)} * (100% + var(--carte-ecart))) 0`;
+                    s.style.zIndex = d <= 1 ? 3 : 2;
                     s.style.setProperty('--sombre', 0);
-                    images[i].style.translate = `${(-d * 14).toFixed(3)}% 0`;
+                    images[i].style.translate = `${(-Math.min(1, d) * 14).toFixed(3)}% 0`;
                 } else {
-                    // À gauche : reste dessous, recule d'un quart et s'assombrit
-                    s.style.translate = `${(d * 28).toFixed(3)}% 0`;
-                    s.style.zIndex = 1;
-                    s.style.setProperty('--sombre', (ad * 0.8).toFixed(3));
+                    // À gauche : reste dessous, recule d'un tiers et s'assombrit
+                    s.style.translate = `calc(${(d * 0.32).toFixed(4)} * (100% + var(--carte-ecart))) 0`;
+                    s.style.zIndex = d >= -1 ? 1 : 0;
+                    s.style.setProperty('--sombre', (Math.min(1, ad) * 0.75).toFixed(3));
                     images[i].style.translate = '0 0';
                 }
             });

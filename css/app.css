@@ -432,7 +432,7 @@ label.sheet-label { display: block; }
     /* Affiche de la carte (déjà en cache) sous la grande, le temps qu'elle charge : jamais de fond vide */
     background-image: var(--poster, var(--backdrop, none)), var(--poster-petit, none);
 }
-.detail-shade {
+.detail-shade, .fv-ombre {
     position: absolute; inset: 0; z-index: -1;
     background:
             linear-gradient(to bottom, rgba(7, 7, 10, 0.6) 0%, transparent 16%),
@@ -651,7 +651,7 @@ html.vt-statut::view-transition-new(detail-content) { animation: fondu 0.3s ease
     .sheet .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 30px 20px; padding: 22px 28px 32px; }
 
     .detail-content { gap: 18px; padding: 96px 6vw 6vh; max-width: calc(660px + 12vw); }
-    .detail-shade {
+    .detail-shade, .fv-ombre {
         background:
                 linear-gradient(to right, rgba(7, 7, 10, 0.96) 0%, rgba(7, 7, 10, 0.75) 32%, rgba(7, 7, 10, 0.15) 62%, transparent 78%),
                 linear-gradient(to top, rgba(7, 7, 10, 0.95) 0%, transparent 42%),
@@ -961,22 +961,28 @@ a.notif:active { transform: scale(0.98); }
    tout recule doucement quand on fait défiler la page. Seuls transform et opacity bougent. */
 .hero {
     --hero-h: min(74svh, 660px);
+    /* Chaque film est une carte arrondie ; les voisines dépassent dans les marges, comme sur l'Apple TV */
+    --carte-marge: 14px; --carte-ecart: 8px; --carte-r: 22px;
+    --carte-haut: calc(var(--topbar-h) + env(safe-area-inset-top));
     position: relative; height: var(--hero-h); min-height: 440px;
     margin-top: calc(-1 * (var(--topbar-h) + env(safe-area-inset-top)));
     overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none;
-    margin-bottom: -40px; /* les rangées remontent sur le bas de l'image, comme sur une TV */
+    margin-bottom: 22px;
 }
 .hero-scene { position: absolute; inset: 0; will-change: transform, opacity; }
-.hero-slide { position: absolute; inset: 0; overflow: hidden; will-change: transform; box-shadow: -24px 0 60px rgba(0, 0, 0, 0.5); }
+.hero-slide {
+    position: absolute; top: var(--carte-haut); bottom: 0; left: var(--carte-marge); right: var(--carte-marge);
+    border-radius: var(--carte-r); overflow: hidden; isolation: isolate; will-change: transform;
+    box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8), -18px 0 50px rgba(0, 0, 0, 0.45);
+}
+/* Liseré clair très fin sur le bord de la carte */
+.hero-bg::before { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); pointer-events: none; }
 /* L'image qui se fait recouvrir s'assombrit (--sombre, réglé en JS) */
 .hero-bg::after { content: ''; position: absolute; inset: 0; background: #000; opacity: var(--sombre, 0); pointer-events: none; }
 .hero-slide:not(.is-proche) { visibility: hidden; }
 /* Le bas de l'image se fond dans le halo de la page (pas de bord net quand on défile) ;
    le masque ne touche que l'image, pas le texte ni les boutons */
-.hero-bg {
-    position: absolute; inset: 0;
-    -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 100%); mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
-}
+.hero-bg { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
 .hero-img {
     position: absolute; inset: 0; background: var(--img) center 25% / cover no-repeat;
     transform: scale(1.12); will-change: transform;
@@ -990,7 +996,7 @@ a.notif:active { transform: scale(0.98); }
             linear-gradient(to top, rgba(7, 7, 10, 0.85) 0%, rgba(7, 7, 10, 0.6) 25%, rgba(7, 7, 10, 0.1) 55%, transparent 70%);
 }
 .hero-content {
-    position: absolute; z-index: 1; left: var(--gutter); right: var(--gutter); bottom: 84px;
+    position: absolute; z-index: 1; left: 18px; right: 18px; bottom: 58px;
     display: flex; flex-direction: column; align-items: center; text-align: center;
 }
 /* Texte : il s'efface vite vers la gauche quand on change de film, et revient en douceur, élément par élément,
@@ -1020,7 +1026,7 @@ a.notif:active { transform: scale(0.98); }
 }
 /* Points dans une pastille de verre ; celui du film affiché s'allonge et se remplit (--p, réglé en JS) */
 .hero-dots {
-    position: absolute; z-index: 3; left: 50%; bottom: 48px; translate: -50% 0;
+    position: absolute; z-index: 3; left: 50%; bottom: 16px; translate: -50% 0;
     display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 999px;
     background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
     backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5);
@@ -1048,7 +1054,7 @@ a.notif:active { transform: scale(0.98); }
     translate: -50% -50%; scale: 1.18; border: 0;
 }
 .hero-son {
-    position: absolute; z-index: 3; top: calc(var(--topbar-h) + env(safe-area-inset-top) + 10px); right: var(--gutter);
+    position: absolute; z-index: 3; top: calc(var(--carte-haut) + 12px); right: calc(var(--carte-marge) + 12px);
     display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #fff;
     background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
@@ -1080,25 +1086,29 @@ a.notif:active { transform: scale(0.98); }
     .rangee-piste { grid-auto-columns: calc((100% - 2 * var(--gutter) - 48px) / 5.25); }
 }
 @media (min-width: 768px) {
-    .hero { --hero-h: min(88vh, 900px); min-height: 560px; margin-top: calc(-1 * var(--topbar-h)); margin-bottom: -90px; }
+    .hero {
+        --hero-h: min(86vh, 860px); --carte-marge: max(3.2vw, 36px); --carte-ecart: 18px; --carte-r: 30px;
+        --carte-haut: calc(var(--topbar-h) + 6px);
+        min-height: 560px; margin-top: calc(-1 * var(--topbar-h)); margin-bottom: 30px;
+    }
     .hero-slide::after {
         background:
                 linear-gradient(to bottom, rgba(7, 7, 10, 0.65) 0%, transparent 20%),
                 linear-gradient(to top, rgba(7, 7, 10, 0.7) 0%, rgba(7, 7, 10, 0.4) 22%, transparent 50%),
                 linear-gradient(to right, rgba(7, 7, 10, 0.9) 0%, rgba(7, 7, 10, 0.45) 36%, transparent 66%);
     }
-    .hero-content { right: auto; bottom: 170px; width: min(600px, 52%); align-items: flex-start; text-align: left; }
+    .hero-content { left: 4.5%; right: auto; bottom: 76px; width: min(600px, 52%); align-items: flex-start; text-align: left; }
     .hero-titre-logo { justify-content: flex-start; margin-bottom: 18px; }
     .hero-logo { max-width: min(100%, 460px); max-height: 180px; object-position: left bottom; }
     .hero-title { font-size: clamp(2.8rem, 5.4vw, 5.2rem); margin-bottom: 18px; }
     .hero-meta { justify-content: flex-start; font-size: 0.95rem; }
     .hero-desc { display: -webkit-box; max-width: 540px; margin-bottom: 26px; font-size: 1.02rem; line-height: 1.6; color: rgba(255, 255, 255, 0.78); -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
     .hero-voir { height: 54px; padding: 0 32px; font-size: 1rem; }
-    .hero-dots { left: auto; right: var(--gutter); bottom: 172px; translate: none; }
-    .hero-son { top: calc(var(--topbar-h) + 20px); width: 44px; height: 44px; }
+    .hero-dots { bottom: 26px; }
+    .hero-son { top: calc(var(--carte-haut) + 22px); right: calc(var(--carte-marge) + 22px); width: 44px; height: 44px; }
     /* Flèches discrètes sur les bords, visibles au survol */
     .hero-fleche {
-        position: absolute; z-index: 3; top: 0; bottom: 120px; display: grid; place-items: center; width: 5vw; min-width: 56px;
+        position: absolute; z-index: 3; top: var(--carte-haut); bottom: 0; display: grid; place-items: center; width: calc(var(--carte-marge) + 40px);
         font-size: 1.6rem; color: #fff; opacity: 0; transition: opacity 0.4s;
     }
     .hero-fleche i { transition: transform 0.3s var(--ease); filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.6)); }
@@ -1162,3 +1172,44 @@ html:has(> body.page-detail)::view-transition-old(toolbar) { animation: barreDis
 ::view-transition-group(topbar), ::view-transition-group(bottomnav), ::view-transition-group(toolbar),
 ::view-transition-group(nav-pill-haut), ::view-transition-group(nav-pill-bas) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 @keyframes barreDisparait { to { opacity: 0; } }
+
+/* ================= FICHE : glisser vers le film voisin =================
+   Même mouvement que le carrousel de l'accueil : le film suivant arrive par la droite et recouvre
+   la fiche, qui recule et s'assombrit ; vers le précédent, la fiche part à droite et le découvre.
+   La fiche voisine est d'abord une simple image (mêmes cadrage et zoom que .detail-bg), puis la vraie
+   page la remplace sans transition visible et son texte monte comme à l'ouverture. */
+.detail { touch-action: pan-y; }
+.fiche-voisine {
+    position: fixed; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; visibility: hidden;
+    background: var(--bg); box-shadow: -24px 0 60px rgba(0, 0, 0, 0.55);
+}
+.fiche-voisine.is-visible { visibility: visible; }
+.fv-img { position: absolute; inset: 0; background: center top / cover no-repeat; transform: scale(1.06); }
+.fv-ombre { position: absolute; inset: 0; z-index: 1; }
+.fiche-voisine::after, .fiche-voile { content: ''; position: absolute; inset: 0; background: #000; opacity: var(--sombre, 0); pointer-events: none; }
+.fiche-voile { z-index: 4; }
+.detail.glisse { box-shadow: 24px 0 60px rgba(0, 0, 0, 0.55); }
+.detail.glisse .detail-content, .detail.glisse .detail-back, .detail.glisse .fiche-fleche { opacity: 0; transition: opacity 0.18s ease; }
+.fiche-fleche { display: none; }
+@media (min-width: 768px) and (orientation: landscape) {
+    .fv-img { background-position: center 20%; }
+}
+@media (hover: hover) and (pointer: fine) {
+    .fiche-fleche {
+        position: absolute; z-index: 3; top: 50%; translate: 0 -50%; display: grid; place-items: center;
+        width: 52px; height: 52px; border-radius: 50%; font-size: 1.1rem; color: #fff;
+        background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+        backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+        opacity: 0; transition: opacity 0.3s, background 0.2s, transform 0.2s var(--ease);
+    }
+    .fiche-fleche[hidden] { display: none; }
+    .fiche-prec { left: 18px; }
+    .fiche-suiv { right: 18px; }
+    .detail:hover .fiche-fleche { opacity: 0.8; }
+    .fiche-fleche:hover { opacity: 1 !important; background: rgba(255, 255, 255, 0.2); }
+    .fiche-fleche:active { transform: scale(0.92); }
+}
+/* Passage d'une fiche à la voisine : simple fondu de la page, l'image est déjà en place */
+html.vt-glisse .detail-bg, html.vt-glisse .detail-shade, html.vt-glisse .detail-content, html.vt-glisse .detail-back { view-transition-name: none !important; }
+html.vt-glisse::view-transition-old(root) { animation: none; }
+html.vt-glisse::view-transition-new(root) { animation: fondu 0.22s ease both; }
