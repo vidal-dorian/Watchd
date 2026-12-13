@@ -533,7 +533,7 @@ label.sheet-label { display: block; }
 
 @media (max-width: 767px) {
     /* La barre de recherche se cache quand on descend, revient quand on remonte */
-    .toolbar.is-hidden { transform: translateY(-110%); }
+    .toolbar.is-stuck.is-hidden { transform: translateY(-110%); }
 }
 /* ---------- TRANSITION AFFICHE -> FICHE (mobile et PC) ----------
    La carte cliquée grandit jusqu'à remplir l'écran, puis la fiche se dessine par-dessus.
@@ -723,13 +723,15 @@ a.notif:hover { background: var(--surface-2); }
 }
 /* Trois onglets doivent tenir sur un écran de 360 px */
 @media (max-width: 539px) {
-    .bottomnav a { padding: 0 16px; gap: 7px; }
+    /* … et les quatre onglets (dont Téléchargements) sur un iPhone : marges qui suivent la largeur */
+    .bottomnav { max-width: calc(100% - 16px); gap: 2px; }
+    .bottomnav a { padding: 0 clamp(7px, 2.5vw, 16px); gap: 6px; }
     .bottomnav .nav-badge { left: 25px; }
 }
 
 /* ---------- TÉLÉCHARGEMENTS (JDownloader sur le NAS) ---------- */
 /* Mobile : le 4e onglet n'a que son icône pour que la barre tienne sur 360 px */
-.bottomnav a.nav-icone { padding: 0 16px; }
+.bottomnav a.nav-icone { padding: 0 clamp(7px, 2.5vw, 16px); }
 .dl, .dl-login { display: grid; gap: 14px; padding: 12px var(--gutter) 120px; width: 100%; max-width: calc(820px + 2 * var(--gutter)); }
 .dl-carte { padding: 14px; border-radius: var(--radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
 .dl input[type="text"], .dl textarea, .dl-login input {

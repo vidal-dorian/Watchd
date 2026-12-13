@@ -350,8 +350,13 @@ function piedDePage($base, $actif, $nav = true) {
             topbar?.classList.toggle('scrolled', y > 8);
             if (toolbar) {
                 const haut = parseFloat(getComputedStyle(toolbar).top) || 0;
-                toolbar.classList.toggle('is-stuck', repere.getBoundingClientRect().top < haut + 1);
-                if (Math.abs(y - dernierY) > 6) {
+                const colle = repere.getBoundingClientRect().top < haut + 1;
+                toolbar.classList.toggle('is-stuck', colle);
+                // On ne cache la barre que lorsqu'elle est collée en haut : tant qu'elle est encore à sa
+                // place dans la page (sous le carrousel et les rangées), la décaler la ferait passer
+                // par-dessus le titre « Ma collection » et les statistiques
+                if (!colle) { toolbar.classList.remove('is-hidden'); dernierY = y; }
+                else if (Math.abs(y - dernierY) > 6) {
                     toolbar.classList.toggle('is-hidden', y > dernierY && y > 400 && document.activeElement?.tagName !== 'INPUT');
                     dernierY = y;
                 }
