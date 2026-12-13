@@ -469,19 +469,11 @@ enTete('', 'Watchd', 'collection', [
                 // Cartes : la courante, et ses voisines qui dépassent dans les marges
                 s.classList.toggle('is-proche', ad < 2);
                 if (ad >= 2) return;
-                if (d >= 0) {
-                    // À droite : arrive par-dessus avec un bord net, l'image glisse un peu moins vite que le cadre
-                    s.style.translate = `calc(${d.toFixed(4)} * (100% + var(--carte-ecart))) 0`;
-                    s.style.zIndex = d <= 1 ? 3 : 2;
-                    s.style.setProperty('--sombre', 0);
-                    images[i].style.translate = `${(-Math.min(1, d) * 14).toFixed(3)}% 0`;
-                } else {
-                    // À gauche : reste dessous, recule d'un tiers et s'assombrit
-                    s.style.translate = `calc(${(d * 0.32).toFixed(4)} * (100% + var(--carte-ecart))) 0`;
-                    s.style.zIndex = d >= -1 ? 1 : 0;
-                    s.style.setProperty('--sombre', (Math.min(1, ad) * 0.75).toFixed(3));
-                    images[i].style.translate = '0 0';
-                }
+                // Les cartes restent côte à côte des deux côtés, séparées par le même écart ;
+                // l'image glisse un peu moins vite que son cadre, ce qui donne la profondeur
+                s.style.translate = `calc(${d.toFixed(4)} * (100% + var(--carte-ecart))) 0`;
+                s.style.zIndex = '';
+                images[i].style.translate = `${(-Math.max(-1, Math.min(1, d)) * 14).toFixed(3)}% 0`;
             });
         }
         function activer(i) {

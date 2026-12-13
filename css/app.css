@@ -556,7 +556,7 @@ html:not(.vt-statut):has(> body.page-detail)::view-transition-image-pair(poster)
 }
 ::view-transition-old(poster) { animation: none; }
 ::view-transition-new(poster) { animation: imageArrive 0.55s cubic-bezier(0.4, 0, 0.2, 1) both; }
-@keyframes coinsOuvrir { from { border-radius: 14px; } to { border-radius: 0; } }
+@keyframes coinsOuvrir { from { border-radius: 14px; } to { border-radius: var(--fiche-r, 0); } }
 @keyframes coinsFermer { from { border-radius: 0; } to { border-radius: 14px; } }
 @keyframes imageArrive { 0%, 10% { opacity: 0; } 50%, 100% { opacity: 1; } }
 
@@ -973,12 +973,10 @@ a.notif:active { transform: scale(0.98); }
 .hero-slide {
     position: absolute; top: var(--carte-haut); bottom: 0; left: var(--carte-marge); right: var(--carte-marge);
     border-radius: var(--carte-r); overflow: hidden; isolation: isolate; will-change: transform;
-    box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8), -18px 0 50px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8);
 }
 /* Liseré clair très fin sur le bord de la carte */
 .hero-bg::before { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); pointer-events: none; }
-/* L'image qui se fait recouvrir s'assombrit (--sombre, réglé en JS) */
-.hero-bg::after { content: ''; position: absolute; inset: 0; background: #000; opacity: var(--sombre, 0); pointer-events: none; }
 .hero-slide:not(.is-proche) { visibility: hidden; }
 /* Le bas de l'image se fond dans le halo de la page (pas de bord net quand on défile) ;
    le masque ne touche que l'image, pas le texte ni les boutons */
@@ -1208,6 +1206,27 @@ html:has(> body.page-detail)::view-transition-old(toolbar) { animation: barreDis
     .detail:hover .fiche-fleche { opacity: 0.8; }
     .fiche-fleche:hover { opacity: 1 !important; background: rgba(255, 255, 255, 0.2); }
     .fiche-fleche:active { transform: scale(0.92); }
+}
+/* PC (paysage) : la fiche est une carte arrondie, décollée des bords, et les fiches voisines
+   attendent à côté, séparées du même écart que les cartes du carrousel. Sur téléphone on garde
+   le plein écran : chaque pixel sert à lire. */
+@media (min-width: 768px) and (orientation: landscape) {
+    html:has(> body.page-detail) { --fiche-r: 30px; }
+    .page-detail { --carte-marge: max(3.2vw, 36px); --carte-ecart: 18px; --carte-r: 30px; --carte-v: 18px; }
+    .detail, .fiche-voisine {
+        position: fixed; top: var(--carte-v); bottom: var(--carte-v); left: var(--carte-marge); right: var(--carte-marge);
+        height: auto; border-radius: var(--carte-r); overflow: hidden;
+        box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8);
+        outline: 1px solid rgba(255, 255, 255, 0.08); outline-offset: -1px;
+    }
+    .detail { z-index: 1; will-change: translate; }
+    .detail.glisse { box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8); }
+    .fiche-voisine { z-index: 0; inset: var(--carte-v) var(--carte-marge); will-change: translate; }
+    .fiche-voisine::after { opacity: 0; }
+    /* L'image glisse un peu moins vite que sa carte (--decal, réglé en JS) */
+    .detail-bg, .fv-img { left: var(--decal, 0); right: calc(-1 * var(--decal, 0)); }
+    .fiche-prec { left: 22px; }
+    .fiche-suiv { right: 22px; }
 }
 /* Passage d'une fiche à la voisine : simple fondu de la page, l'image est déjà en place */
 html.vt-glisse .detail-bg, html.vt-glisse .detail-shade, html.vt-glisse .detail-content, html.vt-glisse .detail-back { view-transition-name: none !important; }

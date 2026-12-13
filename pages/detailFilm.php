@@ -203,6 +203,7 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
         <button type="button" class="fiche-fleche fiche-suiv" aria-label="Film suivant" hidden><i class="fas fa-chevron-right"></i></button>
     </main>
     <div class="fiche-voisine" id="ficheVoisine" aria-hidden="true"><div class="fv-img"></div><div class="fv-ombre"></div></div>
+    <div class="fiche-voisine fv-prec" id="ficheVoisinePrec" aria-hidden="true"><div class="fv-img"></div><div class="fv-ombre"></div></div>
 
     <dialog class="sheet" id="infosDialog" aria-labelledby="infosTitre">
         <div class="sheet-grab"></div>
@@ -439,8 +440,12 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
             const paysage = matchMedia('(min-width: 768px) and (orientation: landscape)');
             const imageDe = v => paysage.matches ? (v.f || v.p) : (v.p || v.f);
             const couche = document.getElementById('ficheVoisine');
+            const couches = { '1': couche, '-1': document.getElementById('ficheVoisinePrec') };
             const voile = detail.querySelector('.fiche-voile');
             const fleches = { '-1': detail.querySelector('.fiche-prec'), '1': detail.querySelector('.fiche-suiv') };
+            // PC : la fiche est une carte, les fiches voisines attendent à côté (comme le carrousel).
+            // Téléphone : plein écran, la voisine recouvre la fiche (pas de place à perdre sur les côtés).
+            const modeCartes = paysage;
 
             if (ici >= 0) {
                 [-1, 1].forEach(sens => {
@@ -457,8 +462,24 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
             }
 
             let k = 0, sensCourant = 0, anim = 0, parti = false;
+            // Mode cartes : les deux voisines sont posées dès l'ouverture, de part et d'autre
+            function installerCartes() {
+                [-1, 1].forEach(sens => {
+                    const v = voisinDe(sens), c = couches[sens];
+                    c.style.zIndex = c.style.translate = '';
+                    c.style.removeProperty('--sombre');
+                    c.classList.toggle('is-visible', modeCartes.matches && !!v);
+                    if (v && modeCartes.matches) c.querySelector('.fv-img').style.backgroundImage = `url("${imageDe(v)}")`;
+                });
+                detail.style.zIndex = detail.style.position = detail.style.translate = '';
+                voile.style.setProperty('--sombre', 0);
+                sensCourant = 0; k = 0;
+                if (modeCartes.matches) poser();
+            }
+            installerCartes();
+            modeCartes.addEventListener('change', installerCartes);
             function preparer(sens) {
-                if (sens === sensCourant) return;
+                if (modeCartes.matches || sens === sensCourant) return;
                 sensCourant = sens;
                 const v = voisinDe(sens);
                 couche.classList.toggle('is-visible', !!v);
@@ -469,8 +490,20 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
                 detail.style.zIndex = sens > 0 ? 1 : 2;
                 detail.style.position = 'relative';
             }
-            // k : 0 = fiche actuelle, 1 = voisine en plein écran ; sens : 1 suivant, -1 précédent
+            // k : 0 = fiche actuelle, 1 = voisine à la place de la fiche ; sens : 1 suivant, -1 précédent
             function poser() {
+                if (modeCartes.matches) {
+                    // Toutes les cartes glissent ensemble, côte à côte, séparées par le même écart ;
+                    // l'image de chaque carte glisse un peu moins vite que son cadre
+                    const placer = (el, d) => {
+                        el.style.translate = `calc(${d.toFixed(4)} * (100% + var(--carte-ecart))) 0`;
+                        el.querySelector('.fv-img, .detail-bg').style.setProperty('--decal', `${(-Math.max(-1, Math.min(1, d)) * 14).toFixed(3)}%`);
+                    };
+                    placer(detail, -k);
+                    placer(couches[1], 1 - k);
+                    placer(couches[-1], -1 - k);
+                    return;
+                }
                 const a = Math.abs(k), sens = Math.sign(k) || sensCourant;
                 if (sens > 0) {
                     couche.style.translate = `${((1 - a) * 100).toFixed(3)}% 0`;
@@ -512,6 +545,7 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
             function revenir() {
                 versK(0, 260, () => {
                     detail.classList.remove('glisse');
+                    if (modeCartes.matches) return;
                     detail.style.translate = couche.style.translate = '';
                     couche.classList.remove('is-visible');
                     sensCourant = 0;
