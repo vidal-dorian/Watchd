@@ -744,12 +744,7 @@ enTete('', 'Watchd', 'collection', [
         document.addEventListener('click', e => {
             if (e.target.closest('a.card')) store.set('watchd_scroll', scrollY);
         });
-        // Retour arrière depuis une fiche modifiée : on recharge pour afficher le nouveau statut
-        addEventListener('pageshow', e => {
-            if (e.persisted && store.get('watchd_modifie')) { store.del('watchd_modifie'); location.reload(); }
-        });
-
-        store.del('watchd_modifie');
+        // Retour arrière depuis une fiche modifiée : rechargement géré par noterModif() (layout.php)
         inputQ.value = st.q;
         appliquer();
         const saga = store.get('watchd_saga');

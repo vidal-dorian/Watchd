@@ -146,6 +146,7 @@ enTete('../', 'Ajouter - Watchd', 'ajouter', ['ambiance' => $ambiance]);
             const d = await r.json();
             if (!d.success) throw new Error(d.message);
             envoler(btn.closest('.poster'));
+            noterModif();
             btn.classList.add('is-added');
             btn.innerHTML = '<i class="fas fa-check"></i>';
             btn.setAttribute('aria-label', titre + ' est dans ta liste');

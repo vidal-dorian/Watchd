@@ -92,6 +92,16 @@ function enTete($base, $titre, $actif, $opts = []) {
         const racine = document.documentElement;
         const RACINE = '<?= $base ?>'; // chemin vers la racine du site depuis cette page
         const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // Collection modifiée ailleurs (fiche, recherche...) : une page revenue par « retour » (cache du
+        // navigateur ou bfcache) afficherait un état périmé, par exemple la pastille verte d'un film retiré.
+        // On compare l'heure de la dernière modification à l'heure où cette page a été générée.
+        let pageAJour = <?= (int) round(microtime(true) * 1000) ?>;
+        function noterModif() { pageAJour = Date.now(); store.set('watchd_modifie', pageAJour); }
+        addEventListener('pageshow', e => {
+            const retour = e.persisted || performance.getEntriesByType?.('navigation')[0]?.type === 'back_forward';
+            if (retour && (store.get('watchd_modifie') || 0) > pageAJour) location.reload();
+        });
+
         // Retour arrière : la page ne rejoue pas ses animations d'entrée
         if (performance.getEntriesByType?.('navigation')[0]?.type === 'back_forward') racine.classList.add('is-retour');
         // Générique : une fois par visite (ouverture de l'app), seulement sur les pages avec la barre du haut

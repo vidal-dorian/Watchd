@@ -356,7 +356,7 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
                 afficherStatut(s ? 'en_cours' : 'a_voir');
                 saisonsDialog.close();
                 toast(s ? `Saison ${s} en cours` : 'Remise dans « à voir »');
-                store.set('watchd_modifie', 1);
+                noterModif();
             } catch (e) {
                 toast('Erreur : ' + e.message, true);
             }
@@ -387,7 +387,7 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
                     t.finished.finally(() => document.documentElement.classList.remove('vt-statut'));
                 } else maj();
                 toast(MESSAGES[action]);
-                store.set('watchd_modifie', 1);
+                noterModif();
                 if (action === 'marquerVu' && !avis.note) ouvrirAvis();
             } catch (e) {
                 toast('Erreur : ' + e.message, true);
