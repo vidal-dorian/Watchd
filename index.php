@@ -341,6 +341,7 @@ enTete('', 'Watchd', 'collection', [
             <button type="button" class="icon-btn" aria-label="Fermer" onclick="filtresDialog.close()"><i class="fas fa-xmark"></i></button>
         </div>
         <div class="sheet-body">
+            <p class="sheet-hint"><i class="fas fa-hand-pointer"></i> Un appui inclut, un deuxième exclut, un troisième efface.</p>
             <p class="sheet-label">Durée</p>
             <div class="chips">
                 <button type="button" class="chip" data-f="duree" data-v="court">Moins d'1h30</button>
@@ -361,7 +362,16 @@ enTete('', 'Watchd', 'collection', [
     </dialog>
 
     <script>
-        const st = Object.assign({ q: '', statut: 'tout', type: 'tout', duree: '', genre: '' }, store.get('watchd_filtres_v2'));
+        // duree et genre : { valeur: 'inclus' | 'exclu' }. Appui : rien → inclus → exclu → rien
+        const st = Object.assign({ q: '', statut: 'tout', type: 'tout', duree: {}, genre: {} }, store.get('watchd_filtres_v3'));
+        const ancien = store.get('watchd_filtres_v2');
+        if (ancien && !store.get('watchd_filtres_v3')) {
+            Object.assign(st, { q: ancien.q || '', statut: ancien.statut || 'tout', type: ancien.type || 'tout' });
+            if (ancien.duree) st.duree = { [ancien.duree]: 'inclus' };
+            if (ancien.genre) st.genre = { [ancien.genre]: 'inclus' };
+            store.del('watchd_filtres_v2');
+        }
+        const filtresVides = () => ({ duree: {}, genre: {} });
         const cartes = [...document.querySelectorAll('#grille > .card')];
         const chips = [...document.querySelectorAll('#filtresDialog .chip')];
         const segments = [...document.querySelectorAll('.segmented')];
@@ -376,22 +386,32 @@ enTete('', 'Watchd', 'collection', [
                 s.style.setProperty('--i', boutons.findIndex(b => b.dataset.v === st[s.dataset.f]));
                 boutons.forEach(b => b.setAttribute('aria-pressed', b.dataset.v === st[s.dataset.f]));
             });
-            chips.forEach(b => b.setAttribute('aria-pressed', st[b.dataset.f] === b.dataset.v));
+            chips.forEach(b => {
+                const etat = st[b.dataset.f][b.dataset.v] || '';
+                b.dataset.etat = etat;
+                b.setAttribute('aria-pressed', etat === 'inclus' ? 'true' : etat === 'exclu' ? 'mixed' : 'false');
+                b.title = etat === 'exclu' ? 'Exclu' : '';
+            });
+            const genresIn = Object.keys(st.genre).filter(g => st.genre[g] === 'inclus');
+            const genresOut = Object.keys(st.genre).filter(g => st.genre[g] === 'exclu');
+            const dureeIn = Object.keys(st.duree).find(v => st.duree[v] === 'inclus');
+            const dureesOut = Object.keys(st.duree).filter(v => st.duree[v] === 'exclu');
 
             const q = st.q.trim().toLowerCase();
             let n = 0;
             cartes.forEach(c => {
-                const d = c.dataset, duree = +d.duree;
+                const d = c.dataset, duree = +d.duree, genresCarte = d.genres.split(', ');
                 const ok = (!q || d.titre.includes(q) || d.genres.includes(q))
-                    && (!st.genre || d.genres.split(', ').includes(st.genre))
-                    && (!st.duree || !duree || dureeOk[st.duree](duree))
+                    && genresIn.every(g => genresCarte.includes(g))
+                    && !genresOut.some(g => genresCarte.includes(g))
+                    && (!duree || ((!dureeIn || dureeOk[dureeIn](duree)) && !dureesOut.some(v => dureeOk[v](duree))))
                     && (st.type === 'tout' || d.type === st.type)
                     && (st.statut === 'tout' || d[st.statut] === '1');
                 c.hidden = !ok;
                 if (ok) n++;
             });
 
-            const nbFiltres = (st.duree ? 1 : 0) + (st.genre ? 1 : 0);
+            const nbFiltres = Object.keys(st.duree).length + Object.keys(st.genre).length;
             const badge = document.getElementById('nbFiltres');
             badge.textContent = nbFiltres;
             badge.hidden = !nbFiltres;
@@ -401,7 +421,7 @@ enTete('', 'Watchd', 'collection', [
             document.getElementById('compteur').textContent = libelle;
             document.getElementById('nbResultats').textContent = libelle;
             document.getElementById('vide').hidden = n > 0;
-            store.set('watchd_filtres_v2', st);
+            store.set('watchd_filtres_v3', st);
         }
 
         segments.forEach(s => s.addEventListener('click', e => {
@@ -411,12 +431,19 @@ enTete('', 'Watchd', 'collection', [
         filtresDialog.addEventListener('click', e => {
             if (e.target === filtresDialog) return filtresDialog.close();
             const b = e.target.closest('.chip');
-            if (b) { st[b.dataset.f] = st[b.dataset.f] === b.dataset.v ? '' : b.dataset.v; appliquer(); }
+            if (!b) return;
+            const groupe = st[b.dataset.f], v = b.dataset.v;
+            const suivant = { '': 'inclus', inclus: 'exclu', exclu: '' }[groupe[v] || ''];
+            // Une seule durée incluse à la fois (les tranches se recouvrent)
+            if (b.dataset.f === 'duree' && suivant === 'inclus')
+                for (const k in groupe) if (groupe[k] === 'inclus') delete groupe[k];
+            if (suivant) groupe[v] = suivant; else delete groupe[v];
+            appliquer();
         });
         document.getElementById('ouvrirFiltres').addEventListener('click', () => filtresDialog.showModal());
-        document.getElementById('reinitFiltres').addEventListener('click', () => { st.duree = st.genre = ''; appliquer(); });
+        document.getElementById('reinitFiltres').addEventListener('click', () => { Object.assign(st, filtresVides()); appliquer(); });
         document.getElementById('toutEffacer').addEventListener('click', () => {
-            Object.assign(st, { q: '', statut: 'tout', type: 'tout', duree: '', genre: '' });
+            Object.assign(st, { q: '', statut: 'tout', type: 'tout' }, filtresVides());
             inputQ.value = '';
             appliquer();
         });
@@ -732,8 +759,8 @@ enTete('', 'Watchd', 'collection', [
         });
         // Le titre d'une rangée mène à la collection filtrée
         document.querySelectorAll('.rangee-tout').forEach(b => b.addEventListener('click', () => {
-            Object.assign(st, { q: '', type: 'tout', duree: '', genre: '', statut: b.dataset.statut || 'tout' });
-            if (b.dataset.genre) st.genre = b.dataset.genre;
+            Object.assign(st, { q: '', type: 'tout', statut: b.dataset.statut || 'tout' }, filtresVides());
+            if (b.dataset.genre) st.genre[b.dataset.genre] = 'inclus';
             inputQ.value = '';
             appliquer();
             document.getElementById('collection')?.scrollIntoView({ behavior: calme ? 'auto' : 'smooth', block: 'start' });
