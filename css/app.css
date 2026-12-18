@@ -1074,13 +1074,13 @@ a.notif:active { transform: scale(0.98); }
 
 /* --- Rangées horizontales --- */
 .rangee { position: relative; z-index: 3; margin-bottom: 26px; }
-.rangee-titre { padding: 0 var(--gutter); margin-bottom: 10px; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
+.rangee-titre { position: relative; z-index: 1; padding: 0 var(--gutter); margin-bottom: 10px; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
 .rangee-tout { display: inline-flex; align-items: center; gap: 8px; font-weight: inherit; }
 .rangee-tout i { font-size: 0.75em; color: var(--muted); transition: transform 0.3s var(--ease), color 0.3s; }
 .rangee-tout:hover i { transform: translateX(4px); color: var(--text); }
 .rangee-piste {
     display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 2 * var(--gutter) - 24px) / 3.25);
-    gap: 12px; padding: 4px var(--gutter) 10px; overflow-x: auto; overscroll-behavior-x: contain;
+    gap: 12px; padding: 20px var(--gutter) 34px; margin: -16px 0 -24px; overflow-x: auto; overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter);
     scrollbar-width: none; -webkit-overflow-scrolling: touch;
 }
@@ -1130,7 +1130,7 @@ a.notif:active { transform: scale(0.98); }
     .rangee { margin-bottom: 34px; }
     .rangee-titre { font-size: 1.35rem; margin-bottom: 6px; }
     /* Marge haute et basse : l'affiche survolée grandit sans être coupée par le défilement horizontal */
-    .rangee-piste { grid-auto-columns: max(180px, 7vw); gap: 22px; padding: 18px var(--gutter) 22px; scroll-snap-type: x proximity; }
+    .rangee-piste { grid-auto-columns: max(180px, 7vw); gap: 22px; padding: 36px var(--gutter) 46px; margin: -18px 0 -24px; scroll-snap-type: x proximity; } /* marge pour que l'affiche survolée (zoom + relevée + inclinée) ne soit pas rognée par le défilement */
     .rangee-piste .card-meta { display: block; }
     .rangee-fleche {
         position: absolute; z-index: 4; top: 40px; bottom: 60px; display: grid; place-items: center; width: calc(var(--gutter) - 6px); min-width: 40px;
