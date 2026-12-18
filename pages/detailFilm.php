@@ -657,7 +657,7 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
         const videoDialog = document.getElementById('videoDialog');
         const videoFrame = document.getElementById('videoFrame');
         document.getElementById('voirTrailer').addEventListener('click', () => {
-            videoFrame.src = 'https://www.youtube-nocookie.com/embed/' + <?= json_encode($trailer['key']) ?> + '?autoplay=1&rel=0';
+            videoFrame.src = 'https://www.youtube-nocookie.com/embed/' + <?= json_encode($trailer['key'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?> + '?autoplay=1&rel=0';
             videoDialog.showModal();
         });
         videoDialog.addEventListener('close', () => videoFrame.src = 'about:blank');

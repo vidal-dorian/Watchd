@@ -17,6 +17,12 @@ if (PHP_SAPI === 'cli') {
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
+if (!requeteMemeSite()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Requête refusée']);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     echo json_encode(['success' => false, 'message' => 'POST attendu']);

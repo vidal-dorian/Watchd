@@ -1,0 +1,11 @@
+# Watchd - Interdit au web ce qui ne doit jamais être servi tel quel.
+# Ne marche que sous Apache avec AllowOverride actif : à vérifier après déploiement (voir l'audit de sécurité).
+# Sous nginx, l'équivalent est un « location ~ ^/(data|SQL|\.git|\.github|\.claude)/ { deny all; } ».
+
+# Base SQLite, cache, état de JDownloader, secrets : jamais téléchargeables
+<FilesMatch "(^secrets\.php|\.sqlite|\.sqlite-journal|\.sqlite-wal|\.sqlite-shm|\.md|\.mcp\.json|\.sql|\.yml|\.gitignore)$">
+    Require all denied
+</FilesMatch>
+
+# Dossiers internes
+RedirectMatch 404 "^/(data|SQL|\.git|\.github|\.claude)(/|$)"

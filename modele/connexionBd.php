@@ -1,6 +1,7 @@
 <?php
 // On n'a plus besoin des identifiants MySQL de secrets.php
 require_once __DIR__ . '/../secrets.php';
+require_once __DIR__ . '/securite.php';
 
 // Définition du chemin vers le fichier de base de données
 // Il sera stocké dans le dossier 'data' à la racine du site
@@ -16,6 +17,9 @@ try {
 
     // Important pour SQLite : activer la gestion des clés étrangères
     $pdo->exec("PRAGMA foreign_keys = ON;");
+    // Deux requêtes en même temps (page + préchargement, webhook...) : SQLite attend jusqu'à 5 s
+    // que l'écriture en cours finisse au lieu de répondre tout de suite « database is locked »
+    $pdo->exec("PRAGMA busy_timeout = 5000;");
 
     // Migration v1 : les séries rejoignent les films. Un film et une série peuvent avoir le même
     // tmdb_id, l'unicité passe donc sur (type, tmdb_id) : SQLite impose de reconstruire les tables.
@@ -87,7 +91,9 @@ try {
 
 } catch (PDOException $e) {
     // Si le dossier n'existe pas ou qu'il y a un problème de droit
-    die("❌ Erreur de connexion SQLite : " . $e->getMessage() .
-        "<br>Assure-toi que le dossier <b>/data</b> existe à la racine du site et qu'il est accessible en écriture.");
+    // Le détail (chemin du serveur...) va dans les journaux, pas à l'écran d'un visiteur
+    journaliserErreur($e);
+    http_response_code(500);
+    die("Base de données indisponible : vérifie que le dossier data/ existe et qu'il est accessible en écriture (détail dans les journaux PHP).");
 }
 ?>

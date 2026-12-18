@@ -8,5 +8,5 @@ try {
     $pdo->prepare("DELETE FROM avis WHERE tmdb_id = ? AND type = ?")->execute([$tmdbId, $type]);
     repondre(true);
 } catch (Exception $e) {
-    repondre(false, $e->getMessage(), 500);
+    erreurInterne($e);
 }

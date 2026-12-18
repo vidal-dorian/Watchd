@@ -1,7 +1,7 @@
 <?php
 // modele/api.php - Base commune des actions JSON : POST {"tmdb_id": 123, "type": "movie" | "tv", ...}
 header('Content-Type: application/json');
-require_once __DIR__ . '/connexionBd.php';
+require_once __DIR__ . '/connexionBd.php';  // inclut securite.php
 
 function repondre($ok, $message = '', $code = 200) {
     http_response_code($code);
@@ -9,7 +9,15 @@ function repondre($ok, $message = '', $code = 200) {
     exit;
 }
 
+function erreurInterne(Throwable $e) {
+    journaliserErreur($e);
+    repondre(false, 'Erreur interne', 500);
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') repondre(false, 'Méthode non autorisée', 405);
+// Anti-CSRF : un formulaire d'un autre site ne peut pas envoyer du JSON sans l'accord du navigateur
+if (!requeteMemeSite()) repondre(false, 'Requête refusée', 403);
+if (stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== 0) repondre(false, 'JSON attendu', 415);
 
 $body = json_decode(file_get_contents('php://input'), true) ?: [];
 $tmdbId = (int)($body['tmdb_id'] ?? 0);
@@ -36,6 +44,6 @@ function deplacerFilm($pdo, $tmdbId, $type, $depuis, $vers, $vu) {
         repondre(true);
     } catch (Exception $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        repondre(false, $e->getMessage(), 500);
+        erreurInterne($e);
     }
 }

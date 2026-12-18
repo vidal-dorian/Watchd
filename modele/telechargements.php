@@ -18,6 +18,7 @@ function repondre(int $code, array $corps) {
     exit;
 }
 
+if (!requeteMemeSite()) repondre(403, ['success' => false, 'message' => 'Requête refusée']);
 if (!accesAutorise()) repondre(401, ['success' => false, 'message' => 'Connexion requise']);
 
 // Liens collés : un par ligne (ou séparés par des espaces), http(s) seulement
