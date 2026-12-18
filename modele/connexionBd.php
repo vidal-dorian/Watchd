@@ -1,6 +1,7 @@
 <?php
 // On n'a plus besoin des identifiants MySQL de secrets.php
 require_once __DIR__ . '/../secrets.php';
+require_once __DIR__ . '/securite.php';
 
 // Définition du chemin vers le fichier de base de données
 // Il sera stocké dans le dossier 'data' à la racine du site

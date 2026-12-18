@@ -5,3 +5,4 @@ data/nas_cache.json
 data/cache/
 data/jdownloader_suivi.json
 data/*.sqlite-*
+data/acces_echecs.json

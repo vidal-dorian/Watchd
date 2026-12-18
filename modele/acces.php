@@ -44,10 +44,37 @@ function accesPoserCookie($valeur, $expiration) {
     ]);
 }
 
+// Limite les essais en série : au-delà de ACCES_ESSAIS_MAX échecs en ACCES_FENETRE secondes (tous visiteurs
+// confondus), on refuse même le bon mot de passe jusqu'à la fin de la fenêtre. Le sleep(1) seul n'arrête pas
+// des essais lancés en parallèle. Un appareil déjà connecté garde son cookie : il n'est pas concerné.
+const ACCES_ESSAIS_MAX = 10;
+const ACCES_FENETRE = 600;
+const ACCES_ECHECS_FICHIER = __DIR__ . '/../data/acces_echecs.json';
+
+// $ajouter : enregistre un échec. Renvoie le nombre d'échecs récents.
+function accesEchecs($ajouter = false) {
+    $f = @fopen(ACCES_ECHECS_FICHIER, 'c+');
+    if (!$f) return 0;
+    flock($f, LOCK_EX);
+    $liste = json_decode((string)stream_get_contents($f), true);
+    $limite = time() - ACCES_FENETRE;
+    $liste = array_values(array_filter(is_array($liste) ? $liste : [], fn($t) => is_int($t) && $t > $limite));
+    if ($ajouter) $liste[] = time();
+    ftruncate($f, 0); rewind($f); fwrite($f, json_encode($liste));
+    flock($f, LOCK_UN); fclose($f);
+    return count($liste);
+}
+
+function accesBloque() {
+    return accesEchecs() >= ACCES_ESSAIS_MAX;
+}
+
 // Renvoie true si le mot de passe est bon (et pose le cookie)
 function accesConnexion($motDePasse) {
     if (!accesConfigure()) return false;
+    if (accesBloque()) { sleep(1); return false; }
     if (!password_verify((string)$motDePasse, TELECHARGEMENTS_MOT_DE_PASSE)) {
+        accesEchecs(true);
         sleep(1); // ralentit les essais en série
         return false;
     }

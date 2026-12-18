@@ -80,7 +80,7 @@ if (!empty($local['poster_path'])) {
     $image = 'https://image.tmdb.org/t/p/w342' . $local['poster_path'];
 } else {
     foreach ($film['images'] ?? [] as $img) {
-        if (($img['coverType'] ?? '') === 'poster' && !empty($img['remoteUrl'])) { $image = $img['remoteUrl']; break; }
+        if (($img['coverType'] ?? '') === 'poster' && !empty($img['remoteUrl']) && preg_match('#^https://#i', $img['remoteUrl'])) { $image = $img['remoteUrl']; break; }
     }
 }
 

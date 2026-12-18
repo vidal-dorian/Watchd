@@ -18,7 +18,8 @@ function noteFmt($note) { return $note ? number_format((float)$note, 1, ',', '')
 function annee($date) { return substr($date ?? '', 0, 4); }
 
 function imageTmdb($path, $taille = 'w342') {
-    return $path ? "https://image.tmdb.org/t/p/$taille$path" : null;
+    // Un chemin TMDB ressemble à /AbCd1234.jpg : tout le reste est refusé (il finit dans des src et des url(...))
+    return $path && preg_match('#^/[A-Za-z0-9._-]+$#', (string)$path) ? "https://image.tmdb.org/t/p/$taille$path" : null;
 }
 
 function isExtended($titre) {

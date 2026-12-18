@@ -2,6 +2,7 @@
 // modele/cacheTmdb.php - Petit cache disque pour les réponses TMDB (dossier data/cache, hors Git).
 // Sert à la recherche et aux tendances ; les fiches ont leur propre cache dans modele/fiche.php.
 require_once __DIR__ . '/../secrets.php';
+require_once __DIR__ . '/securite.php';
 
 const TMDB_CACHE_DOSSIER = __DIR__ . '/../data/cache';
 
