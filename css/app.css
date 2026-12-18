@@ -681,8 +681,8 @@ html.vt-statut::view-transition-new(detail-content) { animation: fondu 0.3s ease
 }
 
 @media (min-width: 1280px) {
-    /* Les affiches grandissent avec la fenêtre (180px jusqu'à 1600px de large, puis 11,25 % de la largeur) */
-    .grid { grid-template-columns: repeat(auto-fill, minmax(max(180px, 11.25vw), 1fr)); }
+    /* Les affiches grandissent avec la fenêtre (180px jusqu'à ~2570px de large, puis 7 % de la largeur) */
+    .grid { grid-template-columns: repeat(auto-fill, minmax(max(180px, 7vw), 1fr)); }
 }
 
 @keyframes kenburns { from { transform: scale(1.1); } to { transform: scale(1); } }
@@ -1130,7 +1130,7 @@ a.notif:active { transform: scale(0.98); }
     .rangee { margin-bottom: 34px; }
     .rangee-titre { font-size: 1.35rem; margin-bottom: 6px; }
     /* Marge haute et basse : l'affiche survolée grandit sans être coupée par le défilement horizontal */
-    .rangee-piste { grid-auto-columns: max(180px, 11.25vw); gap: max(22px, 1.4vw); padding: 18px var(--gutter) 22px; scroll-snap-type: x proximity; }
+    .rangee-piste { grid-auto-columns: max(180px, 7vw); gap: 22px; padding: 18px var(--gutter) 22px; scroll-snap-type: x proximity; }
     .rangee-piste .card-meta { display: block; }
     .rangee-fleche {
         position: absolute; z-index: 4; top: 40px; bottom: 60px; display: grid; place-items: center; width: calc(var(--gutter) - 6px); min-width: 40px;
@@ -1242,18 +1242,3 @@ html:has(> body.page-detail)::view-transition-old(toolbar) { animation: barreDis
 html.vt-glisse .detail-bg, html.vt-glisse .detail-shade, html.vt-glisse .detail-content, html.vt-glisse .detail-back { view-transition-name: none !important; }
 html.vt-glisse::view-transition-old(root) { animation: none; }
 html.vt-glisse::view-transition-new(root) { animation: fondu 0.22s ease both; }
-
-/* ---------- TRÈS GRANDS ÉCRANS ----------
-   Au-delà de 1800px, la barre du haut, les titres de rangées et les textes de l'accueil grandissent
-   avec la fenêtre, comme les affiches (sinon ils paraissent minuscules à côté). Par paliers. */
-@media (min-width: 1800px) {
-    :root { --echelle: 1.25; --topbar-h: 80px; }
-    .topbar, .rangee-titre, .section-title, .count, .toolbar, .rangee-piste .card-meta, .grid .card-meta { zoom: var(--echelle); }
-    .hero-content { width: min(calc(600px * var(--echelle)), 52%); }
-    .hero-logo { max-width: min(100%, calc(460px * var(--echelle))); max-height: calc(180px * var(--echelle)); }
-    .hero-desc { max-width: calc(540px * var(--echelle)); font-size: calc(1.02rem * var(--echelle)); }
-    .hero-meta { font-size: calc(0.95rem * var(--echelle)); }
-    .hero-voir { height: calc(54px * var(--echelle)); padding: 0 calc(32px * var(--echelle)); font-size: calc(1rem * var(--echelle)); }
-}
-@media (min-width: 2400px) { :root { --echelle: 1.6; --topbar-h: 102px; } }
-@media (min-width: 3000px) { :root { --echelle: 2; --topbar-h: 128px; } }
