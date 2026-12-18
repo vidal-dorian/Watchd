@@ -26,6 +26,9 @@ function filmsSurNas() {
         return $memo = array_fill_keys($ids, true);
     }
 
+    // On note tout de suite une tentative en cours : les visiteurs qui arrivent pendant l'appel
+    // (jusqu'à 7 s) servent l'ancienne liste au lieu de lancer chacun leur propre appel à Radarr
+    @file_put_contents(NAS_CACHE_FICHIER, json_encode(['date' => time(), 'echec' => true, 'ids' => $ids]), LOCK_EX);
     $frais = lireFilmsRadarr();
     if ($frais === null) {
         // Échec : on garde la dernière liste connue, et on note l'échec pour réessayer plus tard

@@ -1,16 +1,19 @@
 <?php
 // modele/prechargerFiches.php - Met en cache le détail TMDB des fiches qu'on risque d'ouvrir
 // (affiches visibles à l'écran, affiche survolée). GET ?f=movie:123,tv:456 (12 au plus)
+// Les fiches manquantes sont demandées à TMDB en parallèle.
 header('Content-Type: application/json');
+header('X-Content-Type-Options: nosniff');
 require_once __DIR__ . '/fiche.php';
 
-$faits = 0;
-foreach (array_slice(explode(',', $_GET['f'] ?? ''), 0, 12) as $item) {
+$aCharger = [];
+foreach (array_slice(explode(',', (string)($_GET['f'] ?? '')), 0, 12) as $item) {
     [$type, $id] = array_pad(explode(':', $item), 2, 0);
-    if ((int)$id <= 0) continue;
-    $fichier = cheminCacheFiche($type === 'tv' ? 'tv' : 'movie', $id);
+    $type = $type === 'tv' ? 'tv' : 'movie';
+    $id = (int)$id;
+    if ($id <= 0) continue;
+    $fichier = cheminCacheFiche($type, $id);
     if (is_file($fichier) && time() - filemtime($fichier) < FICHE_CACHE_DUREE) continue;
-    ficheTmdb($type, $id);
-    $faits++;
+    $aCharger[$type . ':' . $id] = [$type, $id]; // sans doublons
 }
-echo json_encode(['success' => true, 'charges' => $faits]);
+echo json_encode(['success' => true, 'charges' => $aCharger ? prechargerFichesTmdb($aCharger) : 0]);

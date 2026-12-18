@@ -12,5 +12,5 @@ try {
     if ($maj->rowCount() === 0) repondre(false, 'Série introuvable dans « à voir »', 404);
     repondre(true);
 } catch (Exception $e) {
-    repondre(false, $e->getMessage(), 500);
+    erreurServeur($e);
 }

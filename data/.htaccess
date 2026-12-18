@@ -1,0 +1,8 @@
+# Base SQLite, caches et état de JDownloader : jamais téléchargeables depuis le web
+# (PHP les lit directement sur le disque, ce fichier ne le gêne pas).
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Deny from all
+</IfModule>

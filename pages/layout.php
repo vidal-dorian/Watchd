@@ -52,6 +52,11 @@ function imgAffiche($url, $alt = '') { ?>
 // $opts : 'classe' (classe du body), 'ambiance' (image du halo de fond), 'barre' (afficher la barre du haut),
 //         'precharger' (liste de [url, media] d'images à télécharger en priorité)
 function enTete($base, $titre, $actif, $opts = []) {
+    if (!headers_sent()) {
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: SAMEORIGIN');  // pas d'affichage de Watchd dans un cadre d'un autre site (clickjacking)
+        header('Referrer-Policy: strict-origin-when-cross-origin');
+    }
     $nbNotifs = nbNotifsBadge(); ?>
 <!DOCTYPE html>
 <html lang="fr">

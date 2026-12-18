@@ -1,0 +1,6 @@
+# Dossiers et fichiers qui ne doivent jamais être servis par le web (Apache seulement ;
+# avec nginx, la même interdiction se met dans la configuration du serveur).
+<IfModule mod_alias.c>
+    RedirectMatch 404 ^/(\.git|\.github|\.claude|SQL|data)(/|$)
+    RedirectMatch 404 ^/(CLAUDE\.md|\.mcp\.json|secrets\.php)$
+</IfModule>

@@ -1,14 +1,16 @@
 <?php
 // modele/addMovie.php - Ajoute un film ou une série TMDB à la liste « à voir »
 require_once __DIR__ . '/api.php';
+require_once __DIR__ . '/fiche.php';
 
 try {
     $check = $pdo->prepare("SELECT 1 FROM films_a_voir WHERE tmdb_id = ? AND type = ? UNION SELECT 1 FROM films_vus WHERE tmdb_id = ? AND type = ?");
     $check->execute([$tmdbId, $type, $tmdbId, $type]);
     if ($check->fetch()) repondre(true, 'Déjà dans la collection.');
 
-    $json = @file_get_contents("https://api.themoviedb.org/3/$type/$tmdbId?api_key=" . API_KEY . "&language=fr-FR");
-    $details = $json ? json_decode($json, true) : null;
+    // Même réponse TMDB que la fiche (en plus complète) : déjà en cache si on l'a ouverte ou survolée,
+    // et sinon elle sert aussi à la prochaine ouverture de la fiche. Avec un délai maximum de 6 s.
+    $details = ficheTmdb($type, $tmdbId);
     if (!$details || isset($details['status_code'])) repondre(false, 'Introuvable sur TMDB.', 404);
 
     // Saga : on la crée si elle n'existe pas encore (films uniquement)
@@ -41,5 +43,5 @@ try {
 
     repondre(true, 'Ajouté à la liste.');
 } catch (Exception $e) {
-    repondre(false, $e->getMessage(), 500);
+    erreurServeur($e);
 }

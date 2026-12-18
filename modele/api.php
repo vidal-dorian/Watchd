@@ -1,6 +1,7 @@
 <?php
 // modele/api.php - Base commune des actions JSON : POST {"tmdb_id": 123, "type": "movie" | "tv", ...}
 header('Content-Type: application/json');
+header('X-Content-Type-Options: nosniff');
 require_once __DIR__ . '/connexionBd.php';
 
 function repondre($ok, $message = '', $code = 200) {
@@ -9,7 +10,16 @@ function repondre($ok, $message = '', $code = 200) {
     exit;
 }
 
+// Erreur interne : le détail (requête SQL, chemins) va dans les logs, pas dans la réponse
+function erreurServeur($e) {
+    error_log('Watchd : ' . $e->getMessage());
+    repondre(false, 'Erreur serveur.', 500);
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') repondre(false, 'Méthode non autorisée', 405);
+// Un formulaire d'un autre site ne peut pas envoyer de JSON sans l'accord du navigateur (CORS) :
+// exiger ce type de contenu bloque les requêtes forgées depuis une page tierce (CSRF).
+if (stripos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== 0) repondre(false, 'JSON attendu', 415);
 
 $body = json_decode(file_get_contents('php://input'), true) ?: [];
 $tmdbId = (int)($body['tmdb_id'] ?? 0);
@@ -36,6 +46,6 @@ function deplacerFilm($pdo, $tmdbId, $type, $depuis, $vers, $vu) {
         repondre(true);
     } catch (Exception $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        repondre(false, $e->getMessage(), 500);
+        erreurServeur($e);
     }
 }

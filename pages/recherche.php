@@ -2,16 +2,19 @@
 // pages/recherche.php - Recherche TMDB de films et séries (en direct) et ajout rapide
 require_once __DIR__ . '/../modele/connexionBd.php';
 require_once __DIR__ . '/layout.php';
+require_once __DIR__ . '/../modele/cacheTmdb.php';
 
 $dejaAjoutes = array_flip($pdo->query("SELECT type || ':' || tmdb_id FROM films_a_voir UNION SELECT type || ':' || tmdb_id FROM films_vus")->fetchAll(PDO::FETCH_COLUMN));
 
-$recherche = trim($_GET['recherche'] ?? '');
-$type = in_array($_GET['type'] ?? '', ['movie', 'tv']) ? $_GET['type'] : '';
+$recherche = mb_substr(trim(is_string($_GET['recherche'] ?? null) ? $_GET['recherche'] : ''), 0, 100);
+$type = in_array($_GET['type'] ?? '', ['movie', 'tv'], true) ? $_GET['type'] : '';
 // Sans recherche, on propose les tendances de la semaine. « Tout » : multi / all, qui renvoient aussi des personnes
+// Réponses gardées en cache : les tendances 1 h, une recherche 10 min (retaper un titre ou
+// basculer Tout / Films / Séries ne rappelle pas TMDB)
 $url = $recherche !== ''
-    ? "https://api.themoviedb.org/3/search/" . ($type ?: 'multi') . "?api_key=" . API_KEY . "&query=" . urlencode($recherche) . "&language=fr-FR&include_adult=false"
-    : "https://api.themoviedb.org/3/trending/" . ($type ?: 'all') . "/week?api_key=" . API_KEY . "&language=fr-FR";
-$json = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 6]]));
+    ? "https://api.themoviedb.org/3/search/" . ($type ?: 'multi') . "?query=" . urlencode(mb_strtolower($recherche)) . "&language=fr-FR&include_adult=false"
+    : "https://api.themoviedb.org/3/trending/" . ($type ?: 'all') . "/week?language=fr-FR";
+$json = tmdbGetCache($url, $recherche !== '' ? 600 : 3600, 'recherche');
 $resultats = [];
 foreach ($json ? (json_decode($json, true)['results'] ?? []) : [] as $r) {
     $r['media_type'] ??= $type;

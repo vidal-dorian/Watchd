@@ -16,11 +16,20 @@ try {
 
     // Important pour SQLite : activer la gestion des clés étrangères
     $pdo->exec("PRAGMA foreign_keys = ON;");
+    // Plusieurs requêtes simultanées (pages + vérification des téléchargements en arrière-plan) :
+    // on attend jusqu'à 5 s un verrou au lieu d'échouer sur « database is locked », et le mode WAL
+    // laisse les lectures continuer pendant qu'une écriture a lieu.
+    $pdo->exec("PRAGMA busy_timeout = 5000;");
+    $pdo->exec("PRAGMA journal_mode = WAL;");
+    $pdo->exec("PRAGMA synchronous = NORMAL;");
+
+    // Version du schéma : lue une seule fois par requête (et non une fois par migration)
+    $version = (int)$pdo->query("PRAGMA user_version")->fetchColumn();
 
     // Migration v1 : les séries rejoignent les films. Un film et une série peuvent avoir le même
     // tmdb_id, l'unicité passe donc sur (type, tmdb_id) : SQLite impose de reconstruire les tables.
     // type = 'movie' | 'tv' (les valeurs de TMDB), saisons = nombre de saisons d'une série.
-    if ($pdo->query("PRAGMA user_version")->fetchColumn() < 1) {
+    if ($version < 1) {
         $tables = [
             'films_a_voir' => 'id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL DEFAULT \'movie\', saga_id INTEGER REFERENCES sagas(id),
                 tmdb_id INTEGER NOT NULL, titre TEXT NOT NULL, titre_original TEXT, genres TEXT, duree INTEGER, saisons INTEGER,
@@ -49,23 +58,25 @@ try {
         }
         $pdo->exec("PRAGMA user_version = 1");
         $pdo->commit();
+        $version = 1;
     }
 
     // Migration v2 : saison = saison en cours d'une série (NULL = pas commencée).
     // Une série « à voir » avec une saison est « en cours ».
-    if ($pdo->query("PRAGMA user_version")->fetchColumn() < 2) {
+    if ($version < 2) {
         $pdo->beginTransaction();
         $pdo->exec("ALTER TABLE films_a_voir ADD COLUMN saison INTEGER");
         $pdo->exec("ALTER TABLE films_vus ADD COLUMN saison INTEGER");
         $pdo->exec("PRAGMA user_version = 2");
         $pdo->commit();
+        $version = 2;
     }
 
     // Migration v3 : notifications génériques (« arrivées récentes »). N'importe quelle source peut
     // en créer (Radarr, Watchd lui-même...) via modele/notifications.php.
     // cle = identifiant unique fourni par la source : si le même événement arrive deux fois
     // (Radarr qui renvoie le webhook, par exemple), INSERT OR IGNORE évite le doublon.
-    if ($pdo->query("PRAGMA user_version")->fetchColumn() < 3) {
+    if ($version < 3) {
         $pdo->beginTransaction();
         $pdo->exec("CREATE TABLE notifications (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -83,11 +94,14 @@ try {
         $pdo->exec("CREATE INDEX idx_notifications_date ON notifications (date_creation DESC)");
         $pdo->exec("PRAGMA user_version = 3");
         $pdo->commit();
+        $version = 3;
     }
 
 } catch (PDOException $e) {
-    // Si le dossier n'existe pas ou qu'il y a un problème de droit
-    die("❌ Erreur de connexion SQLite : " . $e->getMessage() .
-        "<br>Assure-toi que le dossier <b>/data</b> existe à la racine du site et qu'il est accessible en écriture.");
+    // Si le dossier n'existe pas ou qu'il y a un problème de droit.
+    // Le détail (chemins, requête) va dans les logs du serveur, jamais à l'écran d'un visiteur.
+    error_log('Watchd : erreur SQLite : ' . $e->getMessage());
+    http_response_code(500);
+    die("Erreur de base de données. Vérifie que le dossier data/ existe et qu'il est accessible en écriture.");
 }
 ?>

@@ -16,5 +16,5 @@ try {
     }
     repondre(true);
 } catch (Exception $e) {
-    repondre(false, $e->getMessage(), 500);
+    erreurServeur($e);
 }
