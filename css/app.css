@@ -677,7 +677,7 @@ html.vt-statut::view-transition-new(detail-content) { animation: fondu 0.3s ease
 
 /* Écran en paysage : image large (backdrop) au lieu de l'affiche */
 @media (min-width: 768px) and (orientation: landscape) {
-    .detail-bg { background-image: var(--backdrop, var(--poster, none)); background-position: center 20%; }
+    .detail-bg { background-image: var(--backdrop, var(--poster, none)), var(--backdrop-petit, var(--poster-petit, none)); background-position: center 20%; }
 }
 
 @media (min-width: 1280px) {

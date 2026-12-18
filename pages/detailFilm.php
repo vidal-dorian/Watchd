@@ -83,6 +83,9 @@ $images = ($poster ? "--poster: url('$poster');" : '') . ($backdrop ? "--backdro
 // Petite affiche (celle des cartes, déjà en cache) : affichée tout de suite sous la grande, qui charge ensuite
 $posterPetit = imageTmdb($api['poster_path'] ?? $local['poster_path'] ?? null);
 if ($posterPetit) $images .= "--poster-petit: url('$posterPetit');";
+// Pareil en paysage : petit fond (déjà chargé par la fiche d'où l'on vient) sous le grand, jamais de fond noir
+$backdropPetit = imageTmdb($api['backdrop_path'] ?? $local['backdrop_path'] ?? null, 'w300');
+if ($backdropPetit) $images .= "--backdrop-petit: url('$backdropPetit');";
 
 // Visible seulement pour certains statuts (mis à jour en JS après une action)
 function si($statuts, $statut) {
@@ -439,6 +442,10 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
             const voisinDe = sens => ici < 0 ? null : voisins[ici + sens] ?? null;
             const paysage = matchMedia('(min-width: 768px) and (orientation: landscape)');
             const imageDe = v => paysage.matches ? (v.f || v.p) : (v.p || v.f);
+            // Version minuscule de l'image (TMDB : /original/ -> /w300/ ; l'affiche w780 -> w342) : elle charge
+            // tout de suite et sert de fond le temps que la grande arrive, pour ne jamais montrer un fond noir
+            const petiteDe = u => u.replace('/t/p/original/', '/t/p/w300/').replace('/t/p/w780/', '/t/p/w342/');
+            const fondDe = v => { const u = imageDe(v); const p = petiteDe(u); return p === u ? `url("${u}")` : `url("${u}"), url("${p}")`; };
             const couche = document.getElementById('ficheVoisine');
             const couches = { '1': couche, '-1': document.getElementById('ficheVoisinePrec') };
             const voile = detail.querySelector('.fiche-voile');
@@ -454,6 +461,7 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
                     fleches[sens].hidden = false;
                     fleches[sens].addEventListener('click', () => partir(sens, 0, 700));
                     // Images et fiche du voisin prêtes avant le geste
+                    new Image().src = petiteDe(imageDe(v));
                     (window.requestIdleCallback ?? setTimeout)(() => {
                         new Image().src = imageDe(v);
                         if (typeof prechargerFiches === 'function') prechargerFiches([{ href: v.h }]);
@@ -469,7 +477,7 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
                     c.style.zIndex = c.style.translate = '';
                     c.style.removeProperty('--sombre');
                     c.classList.toggle('is-visible', modeCartes.matches && !!v);
-                    if (v && modeCartes.matches) c.querySelector('.fv-img').style.backgroundImage = `url("${imageDe(v)}")`;
+                    if (v && modeCartes.matches) c.querySelector('.fv-img').style.backgroundImage = fondDe(v);
                 });
                 detail.style.zIndex = detail.style.position = detail.style.translate = '';
                 voile.style.setProperty('--sombre', 0);
@@ -484,7 +492,7 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
                 const v = voisinDe(sens);
                 couche.classList.toggle('is-visible', !!v);
                 if (!v) return;
-                couche.querySelector('.fv-img').style.backgroundImage = `url("${imageDe(v)}")`;
+                couche.querySelector('.fv-img').style.backgroundImage = fondDe(v);
                 // Vers la droite (suivant) la voisine passe par-dessus ; vers la gauche, la fiche part par-dessus elle
                 couche.style.zIndex = sens > 0 ? 3 : 1;
                 detail.style.zIndex = sens > 0 ? 1 : 2;
