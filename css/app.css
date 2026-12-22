@@ -1108,10 +1108,12 @@ a.notif:active { transform: scale(0.98); }
     .hero-content { left: 4.5%; right: auto; bottom: 76px; width: min(600px, 52%); align-items: flex-start; text-align: left; }
     .hero-titre-logo { justify-content: flex-start; margin-bottom: 18px; }
     .hero-logo { max-width: min(100%, 460px); max-height: 180px; object-position: left bottom; }
-    .hero-title { font-size: clamp(2.8rem, 5.4vw, 5.2rem); margin-bottom: 18px; }
+    /* La taille suit aussi la hauteur de l'écran : un titre long sur 3 lignes ne doit pas dépasser du haut de la carte */
+    .hero-title { font-size: clamp(2.2rem, min(5.4vw, 9vh), 5.2rem); margin-bottom: 18px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: 0.08em; }
     .hero-meta { justify-content: flex-start; font-size: 0.95rem; }
     .hero-desc { display: -webkit-box; max-width: 540px; margin-bottom: 26px; font-size: 1.02rem; line-height: 1.6; color: rgba(255, 255, 255, 0.78); -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
     .hero-voir { height: 54px; padding: 0 32px; font-size: 1rem; }
+    @media (max-height: 760px) { .hero-desc { -webkit-line-clamp: 2; margin-bottom: 18px; } .hero-content { bottom: 64px; } }
     .hero-dots { bottom: 26px; }
     .hero-son { top: calc(var(--carte-haut) + 22px); right: calc(var(--carte-marge) + 22px); width: 44px; height: 44px; }
     /* Flèches discrètes sur les bords, visibles au survol */
