@@ -427,6 +427,9 @@ label.sheet-label { display: block; }
 /* ---------- FICHE FILM : un seul écran, jamais de scroll vertical ---------- */
 .page-detail { height: 100dvh; overflow: hidden; padding-bottom: 0; }
 .detail { position: relative; height: 100dvh; overflow: hidden; isolation: isolate; }
+/* Image et dégradé ensemble, découpés à la forme de la carte : à l'ouverture ils grandissent d'un seul bloc.
+   Séparés, le dégradé apparaissait déjà plein écran, en rectangle sombre par-dessus l'image encore petite */
+.detail-fond { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; }
 .detail-bg {
     position: absolute; inset: 0; z-index: 0;
 }
@@ -552,7 +555,7 @@ label.sheet-label { display: block; }
    - les images gardent leurs proportions (object-fit: cover) au lieu d'être étirées
    - pas de fondu « fantôme » : l'ancienne image reste opaque dessous, la nette arrive par-dessus
    - les coins passent de arrondis à droits à l'aller, et l'inverse au retour */
-.vt-poster, .detail-bg { view-transition-name: poster; }
+.vt-poster, .detail-fond { view-transition-name: poster; }
 ::view-transition-group(poster) {
     animation-duration: 0.55s; animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -568,7 +571,7 @@ html:not(.vt-statut):has(> body.page-detail)::view-transition-image-pair(poster)
 ::view-transition-old(poster) { animation: none; }
 ::view-transition-new(poster) { animation: imageArrive 0.55s cubic-bezier(0.4, 0, 0.2, 1) both; }
 @keyframes coinsOuvrir { from { border-radius: 14px; } to { border-radius: var(--fiche-r, 0); } }
-@keyframes coinsFermer { from { border-radius: 0; } to { border-radius: 14px; } }
+@keyframes coinsFermer { from { border-radius: var(--fiche-r, 0); } to { border-radius: 14px; } }
 @keyframes imageArrive { 0%, 10% { opacity: 0; } 50%, 100% { opacity: 1; } }
 
 /* Pendant la capture, la carte est « nue » : pas de pastilles qui grossiraient, pas de gris des films vus */
@@ -597,21 +600,19 @@ html.vt-ressortie::view-transition-new(root) {
 }
 @keyframes plongeeRecule { from { transform: translate(var(--vt-dx), var(--vt-dy)) scale(var(--vt-s)); } }
 
-/* Le dégradé et le texte de la fiche passent au-dessus de l'affiche qui grandit et arrivent en fondu */
-.detail-shade { view-transition-name: detail-shade; }
+/* Le texte de la fiche passe au-dessus de l'affiche qui grandit et arrive en fondu */
 .detail-content { view-transition-name: detail-content; }
 .detail-back { view-transition-name: detail-back; }
-::view-transition-new(detail-shade) { animation: fondu 0.45s ease 0.12s both; }
-::view-transition-old(detail-shade), ::view-transition-old(detail-content), ::view-transition-old(detail-back) { animation: vtSortie 0.18s ease both; }
+/* Le texte attend que l'affiche soit arrivée sous lui : sinon il débordait sur la page d'où l'on part */
+html.vt-plongee::view-transition-new(detail-content) { animation: fondu 0.22s ease 0.16s both; }
+::view-transition-old(detail-content), ::view-transition-old(detail-back) { animation: vtSortie 0.18s ease both; }
 ::view-transition-new(detail-back) { animation: fondu 0.3s ease 0.3s both; }
 
 /* Changement de statut sur la fiche (vu, ajouté…) : seul le texte change en fondu, rien d'autre ne bouge */
 html.vt-statut::view-transition-group(root), html.vt-statut::view-transition-group(poster),
-html.vt-statut::view-transition-group(detail-shade),
 html.vt-statut::view-transition-group(detail-back), html.vt-statut::view-transition-image-pair(poster),
 html.vt-statut::view-transition-old(root), html.vt-statut::view-transition-new(root),
 html.vt-statut::view-transition-old(poster), html.vt-statut::view-transition-new(poster),
-html.vt-statut::view-transition-old(detail-shade), html.vt-statut::view-transition-new(detail-shade),
 html.vt-statut::view-transition-old(detail-back), html.vt-statut::view-transition-new(detail-back) { animation: none; }
 html.vt-statut::view-transition-group(detail-content) { animation-duration: 0.3s; }
 html.vt-statut::view-transition-old(detail-content) { animation: vtSortie 0.2s ease both; }
@@ -1228,7 +1229,7 @@ html:has(> body.page-detail)::view-transition-old(toolbar) { animation: barreDis
    attendent à côté, séparées du même écart que les cartes du carrousel. Sur téléphone on garde
    le plein écran : chaque pixel sert à lire. */
 @media (min-width: 768px) and (orientation: landscape) {
-    html:has(> body.page-detail) { --fiche-r: 30px; }
+    :root { --fiche-r: 30px; } /* aussi sur l'accueil : au retour, les coins partent arrondis */
     .page-detail { --carte-marge: max(3.2vw, 36px); --carte-ecart: 18px; --carte-r: 30px; --carte-v: 18px; }
     .detail, .fiche-voisine {
         position: fixed; top: var(--carte-v); bottom: var(--carte-v); left: var(--carte-marge); right: var(--carte-marge);
@@ -1245,6 +1246,6 @@ html:has(> body.page-detail)::view-transition-old(toolbar) { animation: barreDis
     .fiche-suiv { right: 22px; }
 }
 /* Passage d'une fiche à la voisine : simple fondu de la page, l'image est déjà en place */
-html.vt-glisse .detail-bg, html.vt-glisse .detail-shade, html.vt-glisse .detail-content, html.vt-glisse .detail-back { view-transition-name: none !important; }
+html.vt-glisse .detail-fond, html.vt-glisse .detail-content, html.vt-glisse .detail-back { view-transition-name: none !important; }
 html.vt-glisse::view-transition-old(root) { animation: none; }
 html.vt-glisse::view-transition-new(root) { animation: fondu 0.22s ease both; }

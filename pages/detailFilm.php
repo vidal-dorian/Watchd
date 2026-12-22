@@ -115,8 +115,10 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
 ?>
 
     <main class="detail" id="detail" data-statut="<?= $statut ?>" style="<?= e($images) ?>">
-        <div class="detail-bg" aria-hidden="true"></div>
-        <div class="detail-shade" aria-hidden="true"></div>
+        <div class="detail-fond" aria-hidden="true">
+            <div class="detail-bg"></div>
+            <div class="detail-shade"></div>
+        </div>
 
         <a href="../index.php" class="icon-btn detail-back" aria-label="Retour"
            onclick="if (document.referrer.includes(location.host)) { history.back(); return false; }">
