@@ -211,7 +211,7 @@ enTete('', 'Watchd', 'collection', [
         <?php if (count($heros) > 1): ?>
             <button type="button" class="hero-fleche hero-prec" aria-label="Film précédent"><i class="fas fa-chevron-left"></i></button>
             <button type="button" class="hero-fleche hero-suiv" aria-label="Film suivant"><i class="fas fa-chevron-right"></i></button>
-            <div class="hero-dots">
+            <div class="hero-dots" style="--n: <?= count($heros) ?>">
                 <?php foreach ($heros as $i => $h): ?>
                     <button type="button" class="hero-dot<?= $i === 0 ? ' is-active' : '' ?>" aria-label="Film <?= $i + 1 ?>"></button>
                 <?php endforeach; ?>
@@ -458,13 +458,14 @@ enTete('', 'Watchd', 'collection', [
             document.getElementById('sagaInfo').textContent = `${d.nb} films · ${d.vus} vu${d.vus > 1 ? 's' : ''}`;
             document.getElementById('sagaHead').style.setProperty('--img', d.backdrop ? `url("${d.backdrop}")` : 'none');
             const barre = document.getElementById('sagaProgression');
-            barre.style.width = 0;
+            barre.style.transform = '';
             const grille = document.getElementById('sagaGrille');
             grille.replaceChildren(t.content.cloneNode(true));
             sagaDialog.showModal();
             grille.scrollTop = 0;
+            guetterAffiches(grille);
             vague(grille.querySelectorAll('.card'), 0.15);
-            requestAnimationFrame(() => requestAnimationFrame(() => barre.style.width = (d.vus / d.nb * 100) + '%'));
+            requestAnimationFrame(() => requestAnimationFrame(() => barre.style.transform = `translateX(${d.vus / d.nb * 100 - 100}%)`));
             store.set('watchd_saga', id);
         }
         document.getElementById('grille').addEventListener('click', e => {
@@ -487,7 +488,7 @@ enTete('', 'Watchd', 'collection', [
         let pos = 0, courant = 0, anim = null, minuteurTexte = null;
         // Temps d'affichage d'un film : 8 s, ou la durée de sa bande-annonce quand elle se lance
         const DUREE_FILM = 8000;
-        let progres = 0, restant = DUREE_FILM;
+        let restant = DUREE_FILM, remplissage = null;
         const boucle = d => ((d % n) + n + n / 2) % n - n / 2; // distance la plus courte, entre -n/2 et n/2
         const images = slides.map(s => s.querySelector('.hero-img'));
         function placer() {
@@ -499,41 +500,48 @@ enTete('', 'Watchd', 'collection', [
                 // Les cartes restent côte à côte des deux côtés, séparées par le même écart ;
                 // l'image glisse un peu moins vite que son cadre, ce qui donne la profondeur
                 s.style.translate = `calc(${d.toFixed(4)} * (100% + var(--carte-ecart))) 0`;
-                s.style.zIndex = '';
                 images[i].style.translate = `${(-Math.max(-1, Math.min(1, d)) * 14).toFixed(3)}% 0`;
             });
         }
         function activer(i) {
             i = ((i % n) + n) % n;
             if (i === courant) return;
+            // Le zoom lent reste où il en est pendant que la carte s'en va (il revenait d'un coup à son
+            // départ : l'image sautait), puis revient en douceur une fois le nouveau film posé
+            const partante = images[courant];
+            const zoom = getComputedStyle(partante).transform;
+            partante.style.transition = 'none';
+            partante.style.transform = zoom;
             slides[courant].classList.remove('is-active');
             dots[courant]?.classList.remove('is-active');
-            dots[courant]?.style.setProperty('--p', 0);
             courant = i;
-            progres = 0; restant = DUREE_FILM;
+            restant = DUREE_FILM;
+            remplir();
             arreterVideo();
             hero.classList.add('a-bouge'); // l'entrée de la page ne se rejoue plus
             const s = slides[courant];
             s.classList.add('is-active');
             dots[courant]?.classList.add('is-active');
         }
-        // Halo de couleur : la nouvelle image arrive sur un second calque en fondu d'opacité. Faire
-        // glisser background-image d'une image à l'autre redessinait le gros flou à chaque image (~1 s figée)
+        function relacherZooms() {
+            images.forEach(im => { im.style.transition = ''; im.style.transform = ''; });
+        }
+        // Halo de couleur : le nouveau arrive sur un second calque, en fondu d'opacité
         let halo = ambiance;
         function changerAmbiance(url) {
             if (!halo || halo.dataset.url === url) return;
             const nouveau = halo.cloneNode(false);
             nouveau.removeAttribute('id');
             nouveau.dataset.url = url;
-            nouveau.style.backgroundImage = `url("${url}")`;
-            nouveau.classList.add('ambiance-entre');
+            nouveau.className = 'ambiance ambiance-entre';
             halo.after(nouveau);
             const ancien = halo;
             halo = nouveau;
-            requestAnimationFrame(() => requestAnimationFrame(() => nouveau.classList.remove('ambiance-entre')));
-            setTimeout(() => { if (ancien !== halo) ancien.remove(); }, 1400);
+            poserHalo(nouveau, url).then(() => {
+                requestAnimationFrame(() => requestAnimationFrame(() => nouveau.classList.remove('ambiance-entre')));
+                setTimeout(() => ancien.remove(), 1400);
+            });
         }
-        if (ambiance) ambiance.dataset.url = slides[0]?.dataset.ambiance ?? '';
 
         // Texte : il part tout de suite (vers la gauche), et revient une fois l'image posée
         function cacherTexte() {
@@ -552,7 +560,7 @@ enTete('', 'Watchd', 'collection', [
             cancelAnimationFrame(anim);
             cacherTexte();
             activer(Math.round(cible));
-            if (calme) { pos = ((Math.round(cible) % n) + n) % n; placer(); montrerTexte(); return; }
+            if (calme) { pos = ((Math.round(cible) % n) + n) % n; placer(); relacherZooms(); montrerTexte(); return; }
             const depart = pos, t0 = performance.now();
             const pas = t => {
                 const k = Math.min(1, (t - t0) / duree);
@@ -560,7 +568,7 @@ enTete('', 'Watchd', 'collection', [
                 pos = depart + (cible - depart) * e;
                 placer();
                 if (k < 1) anim = requestAnimationFrame(pas);
-                else { pos = ((Math.round(cible) % n) + n) % n; placer(); montrerTexte(); preparerVideo(); }
+                else { pos = ((Math.round(cible) % n) + n) % n; placer(); relacherZooms(); montrerTexte(); preparerVideo(); }
             };
             anim = requestAnimationFrame(pas);
         }
@@ -625,7 +633,8 @@ enTete('', 'Watchd', 'collection', [
                                 }, 1200);
                                 // Le film suivant attend la fin de l'extrait (45 s au plus)
                                 const reste = (e.target.getDuration?.() || 45) - (e.target.getCurrentTime?.() || 0);
-                                restant = Math.max(restant, Math.min(45, reste - 1.5) * 1000);
+                                restant = Math.max(resteAffichage(), Math.min(45, reste - 1.5) * 1000);
+                                remplir(true);
                             }
                             if (e.data === YT.PlayerState.ENDED) suivant();
                         },
@@ -642,28 +651,36 @@ enTete('', 'Watchd', 'collection', [
             if (bande.son) bande.lecteur?.unMute?.(); else bande.lecteur?.mute?.();
         });
 
+        // La barre du point actif avance d'elle-même jusqu'au film suivant ; elle s'arrête au survol, au
+        // doigt, hors écran ou onglet caché, et finit en même temps que la bande-annonce. C'est le navigateur
+        // qui l'anime : l'ancienne boucle recalculait la page 60 fois par seconde, même carrousel hors de vue.
+        // Avancement et durée sont dans l'animation elle-même : pause() et play() suffisent.
+        const resteAffichage = () => restant * (1 - (remplissage?.effect.getComputedTiming().progress ?? 0));
+        function remplir(garder = false) {
+            const p = garder ? parseFloat(getComputedStyle(dots[courant], '::after').transform.slice(7)) || 0 : 0;
+            remplissage?.cancel();
+            remplissage = null;
+            if (calme || n < 2) return;
+            remplissage = dots[courant].animate({ transform: [`scaleX(${p})`, 'scaleX(1)'] },
+                { duration: restant, fill: 'forwards', pseudoElement: '::after' });
+            remplissage.onfinish = () => suivant();
+            reglerPause();
+        }
+        function reglerPause() {
+            if (!remplissage) return;
+            const enPause = hero.classList.contains('is-tenu') || hero.classList.contains('is-pause') || document.hidden;
+            if (enPause) remplissage.pause();
+            else if (remplissage.playState === 'paused') remplissage.play();
+        }
+        const tenir = tenu => { hero.classList.toggle('is-tenu', tenu); reglerPause(); };
+
         const suivant = () => allerA(Math.round(pos) + 1);
         const precedent = () => allerA(Math.round(pos) - 1);
 
         if (hero && n > 1) {
             placer();
             dots.forEach((d, i) => d.addEventListener('click', () => allerA(Math.round(pos) + boucle(i - Math.round(pos)))));
-            // La barre du point actif avance d'elle-même jusqu'au film suivant ; elle s'arrête au survol,
-            // au doigt, hors écran ou onglet caché, et finit en même temps que la bande-annonce
-            let dernier = performance.now();
-            const tic = t => {
-                const dt = Math.min(100, t - dernier);
-                dernier = t;
-                const enPause = calme || hero.classList.contains('is-tenu') || hero.classList.contains('is-pause') || document.hidden;
-                if (!enPause && restant > 0) {
-                    progres += (1 - progres) * Math.min(1, dt / restant);
-                    restant -= dt;
-                    if (restant <= 0) suivant();
-                }
-                dots[courant]?.style.setProperty('--p', progres.toFixed(4));
-                requestAnimationFrame(tic);
-            };
-            requestAnimationFrame(tic);
+            remplir();
             hero.querySelector('.hero-prec').addEventListener('click', precedent);
             hero.querySelector('.hero-suiv').addEventListener('click', suivant);
             hero.addEventListener('keydown', e => {
@@ -692,10 +709,11 @@ enTete('', 'Watchd', 'collection', [
                     arreterVideo();
                     depart.pos = pos;
                     depart.x = e.clientX;
-                    hero.classList.add('is-tenu');
+                    depart.largeur = hero.clientWidth;
+                    tenir(true);
                     hero.setPointerCapture(e.pointerId);
                 }
-                pos = depart.pos - (e.clientX - depart.x) / hero.clientWidth;
+                pos = depart.pos - (e.clientX - depart.x) / depart.largeur;
                 placer();
                 depart.vx = (e.clientX - (depart.dernierX ?? e.clientX)) / Math.max(1, performance.now() - (depart.dernierT ?? 0));
                 depart.dernierX = e.clientX; depart.dernierT = performance.now();
@@ -703,7 +721,7 @@ enTete('', 'Watchd', 'collection', [
             const lacher = () => {
                 if (!depart) return;
                 const d = depart; depart = null;
-                hero.classList.remove('is-tenu');
+                tenir(false);
                 if (!d.glisse) return;
                 finGlisse = performance.now();
                 // Un geste vif, ou un tiers de l'écran parcouru, suffit pour changer de film
@@ -715,29 +733,37 @@ enTete('', 'Watchd', 'collection', [
             hero.addEventListener('pointerup', lacher);
             hero.addEventListener('pointercancel', lacher);
             // Sur PC, le survol met le défilement automatique en pause
-            hero.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hero.classList.add('is-tenu'); });
-            hero.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hero.classList.remove('is-tenu'); });
+            hero.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') tenir(true); });
+            hero.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') tenir(false); });
         }
 
         // Défilement de la page : le carrousel recule plus lentement que le contenu et s'efface
         if (hero) {
             const scene = document.getElementById('heroScene');
-            let prevu = false;
+            const textes = slides.map(s => s.querySelector('.hero-content'));
+            let prevu = false, h = hero.offsetHeight, yPose = -1;
             const surDefilement = () => {
                 prevu = false;
-                const h = hero.offsetHeight, y = Math.min(scrollY, h);
-                if (!calme) scene.style.translate = `0 ${(y * 0.42).toFixed(1)}px`;
-                scene.style.opacity = (1 - Math.min(0.9, y / h * 1.1)).toFixed(3);
-                // Le texte s'efface avant que les rangées ne passent dessus
-                hero.style.setProperty('--texte', Math.max(0, 1 - y / (h * 0.32)).toFixed(3));
+                const y = Math.min(scrollY, h);
+                // Plus bas que le carrousel, rien ne change : on n'écrit plus rien
+                if (y !== yPose) {
+                    yPose = y;
+                    if (!calme) scene.style.translate = `0 ${(y * 0.42).toFixed(1)}px`;
+                    scene.style.opacity = (1 - Math.min(0.9, y / h * 1.1)).toFixed(3);
+                    // Le texte s'efface avant que les rangées ne passent dessus
+                    const o = Math.max(0, 1 - y / (h * 0.32)).toFixed(3);
+                    textes.forEach(t => { t.style.opacity = o; });
+                }
                 const pause = y > h * 0.55 || document.hidden;
                 if (pause !== hero.classList.contains('is-pause')) {
                     hero.classList.toggle('is-pause', pause);
+                    reglerPause();
                     try { pause ? bande.lecteur?.pauseVideo?.() : bande.lecteur?.playVideo?.(); } catch {}
                 }
             };
             addEventListener('scroll', () => { if (!prevu) { prevu = true; requestAnimationFrame(surDefilement); } }, { passive: true });
-            document.addEventListener('visibilitychange', surDefilement);
+            addEventListener('resize', () => { h = hero.offsetHeight; yPose = -1; surDefilement(); });
+            document.addEventListener('visibilitychange', () => { surDefilement(); reglerPause(); });
             surDefilement();
             preparerVideo();
         }

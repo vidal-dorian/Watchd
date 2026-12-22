@@ -121,6 +121,7 @@ enTete('../', 'Ajouter - Watchd', 'ajouter', ['ambiance' => $ambiance]);
             const html = await (await fetch(url, { signal: requete.signal })).text();
             zone.innerHTML = new DOMParser().parseFromString(html, 'text/html').getElementById('resultats').innerHTML;
             history.replaceState(null, '', url);
+            guetterAffiches(zone);
             vague(zone.querySelectorAll('.grid > .card'));
             prechargerFiches(liensVisibles(zone));
         } catch (e) {

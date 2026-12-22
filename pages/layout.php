@@ -45,7 +45,8 @@ function badgeNotifs($nb) {
 
 // Image d'affiche avec apparition en fondu une fois chargée
 function imgAffiche($url, $alt = '') { ?>
-    <img src="<?= e($url) ?>" alt="<?= e($alt) ?>" loading="lazy" decoding="async" onload="this.classList.add('is-loaded')">
+    <img src="<?= e($url) ?>" alt="<?= e($alt) ?>" loading="lazy" decoding="async"
+         onload="this.classList.add('is-loaded'); this.parentNode.classList.remove('is-attente')" onerror="this.parentNode.classList.remove('is-attente')">
 <?php }
 
 // $base : chemin vers la racine ('' depuis index.php, '../' depuis pages/)
@@ -187,6 +188,69 @@ function enTete($base, $titre, $actif, $opts = []) {
             e.viewTransition.finished.finally(() => racine.classList.remove('vt-ressortie'));
         });
 
+        // Halo de couleur derrière la page : l'image réduite à une vignette, floutée et saturée ici une fois
+        // pour toutes. Gardé pour la visite : au changement de page il est là tout de suite.
+        function calculerHalo(img) {
+            const l = 64, h = Math.max(1, Math.round(64 * img.naturalHeight / img.naturalWidth));
+            const toile = document.createElement('canvas');
+            toile.width = l; toile.height = h;
+            const ctx = toile.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0, l, h);
+            const image = ctx.getImageData(0, 0, l, h), px = image.data;
+            // Trois moyennes glissantes de 5 px dans chaque sens : très proche d'un flou gaussien
+            const passe = (n, m, pas, saut) => {
+                const ligne = new Float32Array(n);
+                for (let j = 0; j < m; j++) for (let c = 0; c < 3; c++) {
+                    const o = j * saut + c;
+                    for (let i = 0; i < n; i++) {
+                        let somme = 0;
+                        for (let k = -2; k <= 2; k++) somme += px[o + Math.max(0, Math.min(n - 1, i + k)) * pas];
+                        ligne[i] = somme / 5;
+                    }
+                    for (let i = 0; i < n; i++) px[o + i * pas] = ligne[i];
+                }
+            };
+            for (let t = 0; t < 3; t++) { passe(l, h, 4, l * 4); passe(h, l, l * 4, 4); }
+            for (let i = 0; i < px.length; i += 4) {
+                const gris = 0.213 * px[i] + 0.715 * px[i + 1] + 0.072 * px[i + 2];
+                for (let c = 0; c < 3; c++) px[i + c] = gris + (px[i + c] - gris) * 1.7;
+            }
+            ctx.putImageData(image, 0, 0);
+            return toile.toDataURL();
+        }
+        async function poserHalo(el, url) {
+            let halo = null;
+            try { halo = sessionStorage.getItem('halo:' + url); } catch {}
+            if (!halo) {
+                try {
+                    const img = new Image();
+                    img.crossOrigin = 'anonymous';
+                    img.src = url;
+                    await img.decode();
+                    halo = calculerHalo(img);
+                } catch { // image illisible par le script : flou en CSS, comme avant
+                    halo = url;
+                    el.classList.add('is-brut');
+                }
+                if (halo !== url) try { sessionStorage.setItem('halo:' + url, halo); } catch {}
+            }
+            el.style.setProperty('--halo', `url("${halo}")`);
+        }
+
+        // Reflet de chargement : seulement sur les affiches visibles et pas encore chargées
+        const guetteur = 'IntersectionObserver' in window && !calme && new IntersectionObserver(entrees => {
+            for (const e of entrees) {
+                const img = e.target.querySelector(':scope > img');
+                e.target.classList.toggle('is-attente', e.isIntersecting && !!img && !img.complete);
+                if (!img || img.complete) guetteur.unobserve(e.target);
+            }
+        });
+        function guetterAffiches(racineRecherche) {
+            if (guetteur) racineRecherche.querySelectorAll('img[loading="lazy"]:not(.is-loaded)').forEach(img => {
+                if (!img.complete && img.parentNode.matches('.poster, .notif-visuel')) guetteur.observe(img.parentNode);
+            });
+        }
+
         // Vague : les cartes visibles se dressent l'une après l'autre, en diagonale depuis le coin en haut à gauche
         function vague(cartes, base = 0) {
             if (calme) return;
@@ -201,12 +265,14 @@ function enTete($base, $titre, $actif, $opts = []) {
             const ys = [...new Set(items.map(([, r]) => Math.round(r.top)))].sort((a, b) => a - b);
             let fin = 0;
             const jeton = Symbol();
+            // Relance les cartes déjà en vague : un seul recalcul de la page pour toutes, pas un par carte
+            const dejaEnVague = items.filter(([c]) => c.classList.contains('en-vague'));
+            dejaEnVague.forEach(([c]) => c.classList.remove('en-vague'));
+            if (dejaEnVague.length) void document.body.offsetWidth;
             items.forEach(([c, r]) => {
                 const delai = base + xs.indexOf(Math.round(r.left)) * 0.06 + ys.indexOf(Math.round(r.top)) * 0.09;
                 fin = Math.max(fin, delai);
                 c.style.setProperty('--vague', delai.toFixed(3) + 's');
-                c.classList.remove('en-vague');
-                void c.offsetWidth; // relance l'animation si la carte était déjà en vague
                 c.classList.add('en-vague');
                 c.vague = jeton;
             });
@@ -299,7 +365,8 @@ function enTete($base, $titre, $actif, $opts = []) {
     </div>
 <?php endif; ?>
 <?php if (!empty($opts['ambiance'])): ?>
-    <div class="ambiance" id="ambiance" style="background-image: url('<?= e($opts['ambiance']) ?>')" aria-hidden="true"></div>
+    <div class="ambiance" id="ambiance" data-url="<?= e($opts['ambiance']) ?>" aria-hidden="true"></div>
+    <script>{ const a = document.getElementById('ambiance'); a.classList.add('ambiance-entre'); poserHalo(a, a.dataset.url).then(() => a.classList.remove('ambiance-entre')); }</script>
 <?php endif; ?>
 <?php if ($opts['barre'] ?? true): ?>
 <header class="topbar" id="topbar">
@@ -350,12 +417,14 @@ function piedDePage($base, $actif, $nav = true) {
         const toolbar = document.querySelector('.toolbar');
         const repere = document.createElement('div');
         toolbar?.before(repere);
-        let dernierY = scrollY;
+        let dernierY = scrollY, haut = 0, barresPrevues = false;
+        // Hauteur où la barre se colle : ne change qu'avec la taille de la fenêtre
+        const mesurerBarres = () => { if (toolbar) haut = parseFloat(getComputedStyle(toolbar).top) || 0; };
         const majBarres = () => {
+            barresPrevues = false;
             const y = scrollY;
             topbar?.classList.toggle('scrolled', y > 8);
             if (toolbar) {
-                const haut = parseFloat(getComputedStyle(toolbar).top) || 0;
                 const colle = repere.getBoundingClientRect().top < haut + 1;
                 toolbar.classList.toggle('is-stuck', colle);
                 // On ne cache la barre que lorsqu'elle est collée en haut : tant qu'elle est encore à sa
@@ -368,7 +437,10 @@ function piedDePage($base, $actif, $nav = true) {
                 }
             }
         };
-        addEventListener('scroll', majBarres, { passive: true });
+        // Une seule mise à jour par image affichée, même si le défilement envoie plusieurs événements
+        addEventListener('scroll', () => { if (!barresPrevues) { barresPrevues = true; requestAnimationFrame(majBarres); } }, { passive: true });
+        addEventListener('resize', () => { mesurerBarres(); majBarres(); });
+        mesurerBarres();
         majBarres();
 
         // La pastille de notification ne fait son « pop » que si le nombre a changé depuis la page précédente
@@ -430,6 +502,8 @@ function piedDePage($base, $actif, $nav = true) {
         });
     }
 
+    guetterAffiches(document);
+
     const baseEntree = racine.classList.contains('avec-generique') ? 0.95 : 0;
     if (!racine.classList.contains('is-retour')) vague(document.querySelectorAll('#grille > .card, #resultats .grid > .card'), baseEntree);
 
@@ -460,20 +534,34 @@ function piedDePage($base, $actif, $nav = true) {
 
     // PC : l'affiche survolée s'incline vers la souris, avec un reflet de lumière (façon écran d'accueil Apple TV)
     if (!calme && matchMedia('(hover: hover) and (pointer: fine)').matches) {
-        let survolee = null;
-        const lacher = () => { survolee?.classList.remove('is-tilt'); survolee = null; };
+        let survolee = null, cadre = null, sx = 0, sy = 0, prevu = 0;
+        const lacher = () => {
+            cancelAnimationFrame(prevu); prevu = 0;
+            survolee?.classList.remove('is-tilt'); survolee = cadre = null;
+        };
+        const incliner = () => {
+            prevu = 0;
+            // Mesuré une fois par survol, sur la carte (fixe) et pas sur l'affiche : inclinée et agrandie,
+            // elle changeait de cadre à chaque image, ce qui la faisait trembler sous la souris
+            if (!cadre) {
+                const r = survolee.closest('.card').getBoundingClientRect();
+                cadre = { x: r.left, y: r.top, l: r.width, h: survolee.offsetHeight };
+            }
+            const borner = v => Math.max(-0.5, Math.min(0.5, v)).toFixed(3);
+            survolee.style.setProperty('--tx', borner((sx - cadre.x) / cadre.l - 0.5));
+            survolee.style.setProperty('--ty', borner((sy - cadre.y) / cadre.h - 0.5));
+            survolee.classList.add('is-tilt');
+        };
         document.addEventListener('pointermove', e => {
             const p = e.target.closest?.('.card .poster');
             if (p !== survolee) lacher();
             if (!p) return;
-            survolee = p;
-            const r = p.getBoundingClientRect();
-            p.style.setProperty('--tx', ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
-            p.style.setProperty('--ty', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
-            p.classList.add('is-tilt');
+            survolee = p; sx = e.clientX; sy = e.clientY;
+            prevu ||= requestAnimationFrame(incliner);
         }, { passive: true });
+        document.addEventListener('scroll', () => { cadre = null; }, { passive: true, capture: true });
         document.addEventListener('pointerdown', lacher);
-        document.addEventListener('pointerleave', lacher);
+        racine.addEventListener('pointerleave', lacher);
     }
 </script>
 </body>

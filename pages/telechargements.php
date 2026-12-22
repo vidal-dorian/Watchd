@@ -108,6 +108,7 @@ enTete('../', 'Téléchargements - Watchd', 'telechargements');
         const $ = id => document.getElementById(id);
         const ETATS = { RUNNING: 'En cours', PAUSE: 'En pause', IDLE: 'Au repos', STOPPED: 'Arrêté', STOPPING: 'Arrêt…' };
         let aValider = [];
+        const avancements = new Map(); // dernier pourcentage affiché de chaque lien
 
         const octets = n => {
             if (!(n > 0)) return '0 o';
@@ -179,7 +180,15 @@ enTete('../', 'Téléchargements - Watchd', 'telechargements');
             txt.append(el('strong', '', l.nom));
             const barre = el('div', 'dl-progression');
             const rempli = el('i');
-            rempli.style.width = pct.toFixed(1) + '%';
+            // La liste est redessinée toutes les 3 s : la barre repart de l'avancement précédent et glisse
+            // jusqu'au nouveau, au lieu de sauter
+            const place = p => `translateX(${(p - 100).toFixed(1)}%)`;
+            rempli.style.transform = place(pct);
+            const avant = avancements.get(l.id);
+            if (avant !== undefined && avant !== pct && !calme) {
+                rempli.animate({ transform: [place(avant), place(pct)] }, { duration: 900, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+            }
+            avancements.set(l.id, pct);
             barre.append(rempli);
             txt.append(barre);
             const infos = l.fini

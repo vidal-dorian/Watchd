@@ -403,10 +403,14 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
         // Profondeur : seule l'image de fond bouge, le texte reste fixe.
         // PC : suit la souris. Téléphone : on fait glisser le doigt sur l'image pour « regarder autour ».
         const couches = [[detail.querySelector('.detail-bg'), 10, 14]];
-        let cx = 0, cy = 0, vx = 0, vy = 0, boucle = 0, glisseFiche = false;
+        // decalFond : retard de l'image sur sa carte quand on glisse vers la fiche voisine (en % de sa largeur)
+        let cx = 0, cy = 0, vx = 0, vy = 0, boucle = 0, glisseFiche = false, decalFond = 0;
+        function poserFond() {
+            couches.forEach(([el, ax, ay]) => el && (el.style.translate = `calc(${decalFond.toFixed(3)}% + ${(cx * ax).toFixed(2)}px) ${(cy * ay).toFixed(2)}px`));
+        }
         function anime() {
             cx += (vx - cx) * 0.08; cy += (vy - cy) * 0.08;
-            couches.forEach(([el, ax, ay]) => el && (el.style.translate = `${(cx * ax).toFixed(2)}px ${(cy * ay).toFixed(2)}px`));
+            poserFond();
             boucle = Math.abs(vx - cx) + Math.abs(vy - cy) > 0.002 ? requestAnimationFrame(anime) : 0;
         }
         function viser(x, y) {
@@ -448,6 +452,7 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
             const fondDe = v => { const u = imageDe(v); const p = petiteDe(u); return p === u ? `url("${u}")` : `url("${u}"), url("${p}")`; };
             const couche = document.getElementById('ficheVoisine');
             const couches = { '1': couche, '-1': document.getElementById('ficheVoisinePrec') };
+            const imagesVoisines = { '1': couches[1].querySelector('.fv-img'), '-1': couches[-1].querySelector('.fv-img') };
             const voile = detail.querySelector('.fiche-voile');
             const fleches = { '-1': detail.querySelector('.fiche-prec'), '1': detail.querySelector('.fiche-suiv') };
             // PC : la fiche est une carte, les fiches voisines attendent à côté (comme le carrousel).
@@ -482,7 +487,9 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
                 detail.style.zIndex = detail.style.position = detail.style.translate = '';
                 voile.style.setProperty('--sombre', 0);
                 sensCourant = 0; k = 0;
-                if (modeCartes.matches) poser();
+                decalFond = 0;
+                [-1, 1].forEach(sens => { imagesVoisines[sens].style.translate = ''; });
+                if (modeCartes.matches) poser(); else poserFond();
             }
             installerCartes();
             modeCartes.addEventListener('change', installerCartes);
@@ -503,13 +510,15 @@ enTete('../', $titre . ' - Watchd', null, ['barre' => false, 'classe' => 'page-d
                 if (modeCartes.matches) {
                     // Toutes les cartes glissent ensemble, côte à côte, séparées par le même écart ;
                     // l'image de chaque carte glisse un peu moins vite que son cadre
+                    // (tout en translate : déplacer l'image par left/right la redessinait en entier à chaque pas)
                     const placer = (el, d) => {
                         el.style.translate = `calc(${d.toFixed(4)} * (100% + var(--carte-ecart))) 0`;
-                        el.querySelector('.fv-img, .detail-bg').style.setProperty('--decal', `${(-Math.max(-1, Math.min(1, d)) * 14).toFixed(3)}%`);
+                        return -Math.max(-1, Math.min(1, d)) * 14;
                     };
-                    placer(detail, -k);
-                    placer(couches[1], 1 - k);
-                    placer(couches[-1], -1 - k);
+                    decalFond = placer(detail, -k);
+                    poserFond();
+                    imagesVoisines[1].style.translate = `${placer(couches[1], 1 - k).toFixed(3)}% 0`;
+                    imagesVoisines[-1].style.translate = `${placer(couches[-1], -1 - k).toFixed(3)}% 0`;
                     return;
                 }
                 const a = Math.abs(k), sens = Math.sign(k) || sensCourant;

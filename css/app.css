@@ -48,19 +48,16 @@ img { display: block; max-width: 100%; }
 .eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent-2); }
 
 /* ---------- AMBIANCE : halo coloré flouté derrière la page ---------- */
-/* Dessiné en petit (1/8) puis agrandi : même rendu, mais le flou porte sur 64 fois moins de pixels.
-   Changer d'image ne fige plus l'écran pendant le carrousel. */
+/* Le flou est calculé une seule fois, en JS, sur une vignette de 64 px de large (poserHalo, layout.php), puis
+   simplement étiré : aucun filtre à recalculer quand le carrousel change de film. Le dégradé vers la
+   couleur de la page remplace un masque. .is-brut : secours si le navigateur refuse de lire l'image. */
 .ambiance {
-    position: fixed; z-index: -1; pointer-events: none;
-    left: 50%; top: 50%; width: calc(130vw / 8); height: calc(130vh / 8);
-    translate: -50% -50%; scale: 8;
-    background: center / cover no-repeat;
-    filter: blur(11px) saturate(1.7);
+    position: fixed; z-index: -1; pointer-events: none; inset: -15vh -15vw;
+    background: linear-gradient(to bottom, transparent 20%, var(--bg) 75%), var(--halo, none) center / cover no-repeat;
     opacity: 0.32;
-    -webkit-mask-image: linear-gradient(to bottom, #000 20%, transparent 75%);
-    mask-image: linear-gradient(to bottom, #000 20%, transparent 75%);
     transition: opacity 1.2s ease;
 }
+.ambiance.is-brut { filter: blur(88px) saturate(1.7); }
 .ambiance.ambiance-entre { opacity: 0; }
 
 /* ---------- BARRE DU HAUT ---------- */
@@ -107,7 +104,10 @@ img { display: block; max-width: 100%; }
 .bottomnav .nav-pill { background: rgba(255, 255, 255, 0.14); }
 .bottomnav a[aria-current] i { color: var(--accent-2); }
 
-/* ---------- BOUTONS ---------- */
+/* ---------- BOUTONS ----------
+   Verre dépoli (backdrop-filter) : réservé aux barres fixes (haut, recherche, navigation mobile).
+   Ailleurs, un fond un peu plus dense donne le même rendu : posé sur une image qui bouge (carrousel,
+   fiche) ou répété sur chaque carte, le flou est recalculé à chaque image et fait sauter le défilement. */
 .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 10px;
     height: 52px; padding: 0 26px; border-radius: 999px;
@@ -119,8 +119,7 @@ img { display: block; max-width: 100%; }
 .btn-primary { background: #fff; color: #07070a; box-shadow: 0 12px 30px -12px rgba(255, 255, 255, 0.5); }
 .btn-primary:hover { background: #e6e6eb; }
 .btn-glass {
-    background: rgba(255, 255, 255, 0.12); color: #fff;
-    backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    background: rgba(255, 255, 255, 0.14); color: #fff;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
 .btn-glass:hover { background: rgba(255, 255, 255, 0.2); }
@@ -154,8 +153,7 @@ img { display: block; max-width: 100%; }
 .icon-btn {
     display: grid; place-items: center; flex-shrink: 0;
     width: 44px; height: 44px; border-radius: 50%; font-size: 1.05rem; color: #fff;
-    background: rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    background: rgba(255, 255, 255, 0.14);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
     transition: background 0.2s, transform 0.2s var(--ease);
 }
@@ -257,7 +255,7 @@ img { display: block; max-width: 100%; }
     position: relative; display: block; aspect-ratio: 2 / 3; border-radius: var(--radius); overflow: hidden;
     background: linear-gradient(160deg, var(--surface-3), var(--surface-2));
     box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.9);
-    transition: transform 0.45s var(--ease), box-shadow 0.45s var(--ease);
+    transition: transform 0.45s var(--ease);
 }
 .poster::after {
     content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
@@ -290,8 +288,7 @@ img { display: block; max-width: 100%; }
     position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 4px;
     height: 22px; padding: 0 8px; border-radius: 999px;
     font-size: 0.68rem; font-weight: 700; color: #fff;
-    background: rgba(0, 0, 0, 0.55);
-    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    background: rgba(16, 16, 20, 0.72);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 .badge-vu { top: 8px; right: 8px; width: 22px; padding: 0; justify-content: center; background: var(--green); color: #031a09; box-shadow: 0 4px 12px rgba(48, 209, 88, 0.45); }
@@ -324,8 +321,7 @@ img { display: block; max-width: 100%; }
 .add-btn {
     position: absolute; right: 8px; bottom: 8px; z-index: 3;
     display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #fff;
-    background: rgba(0, 0, 0, 0.55);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    background: rgba(16, 16, 20, 0.72);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
     transition: transform 0.2s var(--ease), background 0.2s, color 0.2s, opacity 0.3s;
 }
@@ -337,12 +333,11 @@ img { display: block; max-width: 100%; }
 .sheet {
     border: 0; padding: 0; margin: auto 0 0; width: 100%; max-width: 100%; max-height: 90dvh;
     border-radius: 26px 26px 0 0; overflow: hidden; color: var(--text);
-    background: rgba(20, 20, 26, 0.94);
-    backdrop-filter: blur(30px) saturate(1.5); -webkit-backdrop-filter: blur(30px) saturate(1.5);
+    background: rgb(20, 20, 26);
     box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 .sheet[open] { display: flex; flex-direction: column; animation: sheetMonte 0.5s var(--ease); }
-.sheet::backdrop { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fondu 0.3s; }
+.sheet::backdrop { background: rgba(4, 4, 6, 0.74); animation: fondu 0.3s; }
 @keyframes sheetMonte { from { transform: translateY(100%); } }
 @keyframes fondu { from { opacity: 0; } }
 .sheet-grab { flex-shrink: 0; width: 40px; height: 5px; margin: 10px auto 0; border-radius: 3px; background: rgba(255, 255, 255, 0.25); }
@@ -396,7 +391,7 @@ label.sheet-label { display: block; }
 .saga-title { font-size: 1.7rem; font-weight: 900; letter-spacing: -0.03em; line-height: 1.05; margin: 6px 0 4px; }
 .saga-info { color: var(--muted); font-size: 0.85rem; }
 .progress { height: 4px; margin-top: 12px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
-.progress span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--green); transition: width 0.8s var(--ease); }
+.progress span { display: block; height: 100%; border-radius: inherit; background: var(--green); transform: translateX(-101%); transition: transform 0.8s var(--ease); }
 .sheet .grid { overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 18px 22px calc(28px + env(safe-area-inset-bottom)); }
 
 /* Feuille vidéo */
@@ -413,8 +408,7 @@ label.sheet-label { display: block; }
 .toast {
     display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 999px;
     font-size: 0.9rem; font-weight: 600;
-    background: rgba(30, 30, 38, 0.85);
-    backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    background: rgba(34, 34, 42, 0.97);
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
     animation: toastIn 0.45s var(--ease), toastOut 0.35s ease 2.8s forwards;
 }
@@ -434,19 +428,28 @@ label.sheet-label { display: block; }
 .page-detail { height: 100dvh; overflow: hidden; padding-bottom: 0; }
 .detail { position: relative; height: 100dvh; overflow: hidden; isolation: isolate; }
 .detail-bg {
-    position: absolute; inset: 0; z-index: -2;
+    position: absolute; inset: 0; z-index: 0;
+}
+/* L'image est sur ::before et le mouvement sur .detail-bg : portée par l'élément qui bouge, la grande
+   image (jusqu'à 4K) était redessinée à chaque pas au lieu d'être simplement déplacée */
+.detail-bg::before {
+    content: ''; position: absolute; inset: 0;
     background: var(--surface) var(--poster, var(--backdrop, none)) center top / cover no-repeat;
     /* Affiche de la carte (déjà en cache) sous la grande, le temps qu'elle charge : jamais de fond vide */
     background-image: var(--poster, var(--backdrop, none)), var(--poster-petit, none);
 }
 .detail-shade, .fv-ombre {
-    position: absolute; inset: 0; z-index: -1;
+    position: absolute; inset: 0; z-index: 0;
     background:
             linear-gradient(to bottom, rgba(7, 7, 10, 0.6) 0%, transparent 16%),
             linear-gradient(to top, var(--bg) 0%, rgba(7, 7, 10, 0.94) 36%, rgba(7, 7, 10, 0.4) 62%, transparent 82%);
 }
 .detail-back { position: absolute; z-index: 2; top: calc(12px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); }
+/* Calque à part : le fond bouge dessous sans que le dégradé soit redessiné. Il déborde d'1 px : la carte
+   n'a pas une largeur ronde, et l'arrondi laissait voir une ligne claire de l'image sur son bord */
+.detail-shade { inset: -1px; will-change: transform; }
 .detail-content {
+    position: relative; z-index: 1;
     height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px;
     padding: calc(70px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
 }
@@ -458,8 +461,7 @@ label.sheet-label { display: block; }
 .pill {
     display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px;
     font-size: 0.78rem; font-weight: 700;
-    background: rgba(255, 255, 255, 0.12);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    background: rgba(255, 255, 255, 0.14);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 .pill-note i { color: var(--gold); }
@@ -513,8 +515,10 @@ label.sheet-label { display: block; }
 
 /* Entrée de la fiche : les éléments montent un par un (pendant que l'affiche finit de grandir) */
 @media (prefers-reduced-motion: no-preference) {
-    .detail-bg { animation: respire 40s ease-in-out infinite alternate; }
-    .detail-content > * { animation: monter 0.8s var(--ease) both; }
+    /* will-change : l'image est dessinée une fois puis seulement déplacée. Sans lui, chaque mouvement de
+       souris (profondeur) redessinait le fond en entier */
+    .detail-bg { animation: respire 40s ease-in-out infinite alternate; will-change: translate, transform; }
+    .detail-content > * { animation: monter 0.8s var(--ease) backwards; }
     .detail-content > :nth-child(2) { animation-delay: 0.06s; }
     .detail-content > :nth-child(3) { animation-delay: 0.12s; }
     .detail-content > :nth-child(4) { animation-delay: 0.18s; }
@@ -677,7 +681,7 @@ html.vt-statut::view-transition-new(detail-content) { animation: fondu 0.3s ease
 
 /* Écran en paysage : image large (backdrop) au lieu de l'affiche */
 @media (min-width: 768px) and (orientation: landscape) {
-    .detail-bg { background-image: var(--backdrop, var(--poster, none)), var(--backdrop-petit, var(--poster-petit, none)); background-position: center 20%; }
+    .detail-bg::before { background-image: var(--backdrop, var(--poster, none)), var(--backdrop-petit, var(--poster-petit, none)); background-position: center 20%; }
 }
 
 @media (min-width: 1280px) {
@@ -685,8 +689,6 @@ html.vt-statut::view-transition-new(detail-content) { animation: fondu 0.3s ease
     .grid { grid-template-columns: repeat(auto-fill, minmax(max(180px, 7vw), 1fr)); }
 }
 
-@keyframes kenburns { from { transform: scale(1.1); } to { transform: scale(1); } }
-@keyframes progression { to { width: 100%; } }
 @keyframes popIn { from { opacity: 0; transform: translateY(24px) scale(0.97); } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -784,7 +786,7 @@ a.notif:hover { background: var(--surface-2); }
 .dl-texte span { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
 .dl-texte .dl-ko { color: #ff8a92; }
 .dl-progression { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
-.dl-progression i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.6s var(--ease); }
+.dl-progression i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .dl-ligne.is-actif .dl-progression i { background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
 .dl-ligne.is-fini .dl-progression i { background: var(--green); }
 .dl-mini { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); background: var(--surface-3); transition: background 0.2s, color 0.2s; }
@@ -848,8 +850,9 @@ a.notif:active { transform: scale(0.98); }
 
 @media (prefers-reduced-motion: no-preference) {
     /* --- Chargement des affiches : reflet qui balaie la carte tant que l'image n'est pas là --- */
-    .poster:has(> img:not(.is-loaded))::before,
-    .notif-visuel:has(> img:not(.is-loaded))::before {
+    /* .is-attente est posée en JS sur les seules cartes à l'écran (layout.php). Avant, chaque affiche pas
+       encore chargée, même 200 rangées plus bas, animait son reflet : la page travaillait sans arrêt */
+    .poster.is-attente::before, .notif-visuel.is-attente::before {
         content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
         background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.07) 50%, transparent 70%);
         transform: translateX(-100%);
@@ -953,7 +956,7 @@ a.notif:active { transform: scale(0.98); }
 @media (hover: hover) and (pointer: fine) {
     .card .poster.is-tilt {
         transform: perspective(800px) translateY(-6px) scale(1.04) rotateX(calc(var(--ty) * -14deg)) rotateY(calc(var(--tx) * 16deg));
-        transition: transform 0.12s ease-out, box-shadow 0.45s var(--ease);
+        transition: transform 0.12s ease-out;
     }
     .card .poster.is-tilt::before {
         content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
@@ -979,10 +982,10 @@ a.notif:active { transform: scale(0.98); }
     overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none;
     margin-bottom: 22px;
 }
-.hero-scene { position: absolute; inset: 0; will-change: transform, opacity; }
+.hero-scene { position: absolute; inset: 0; will-change: translate, opacity; }
 .hero-slide {
     position: absolute; top: var(--carte-haut); bottom: 0; left: var(--carte-marge); right: var(--carte-marge);
-    border-radius: var(--carte-r); overflow: hidden; isolation: isolate; will-change: transform;
+    border-radius: var(--carte-r); overflow: hidden; isolation: isolate; will-change: translate;
     box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8);
 }
 /* Liseré clair très fin sur le bord de la carte */
@@ -992,11 +995,15 @@ a.notif:active { transform: scale(0.98); }
    le masque ne touche que l'image, pas le texte ni les boutons */
 .hero-bg { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
 .hero-img {
-    position: absolute; inset: 0; background: var(--img) center 25% / cover no-repeat;
-    transform: scale(1.12); will-change: transform;
+    position: absolute; inset: 0;
+    transform: scale(1.12); will-change: translate, transform;
+    transition: transform 1.4s ease; /* retour au cadrage de départ, une fois le film parti sur le côté */
 }
+.hero-img::before { content: ''; position: absolute; inset: 0; background: var(--img) center 25% / cover no-repeat; } /* image à part du mouvement, comme .detail-bg */
 .hero-slide.is-active .hero-img { animation: kenburns 18s ease-out forwards; }
-@keyframes kenburns { from { transform: scale(1.12); } to { transform: scale(1.02); } }
+@keyframes kenburns { to { transform: scale(1.02); } }
+/* Carrousel hors de l'écran ou caché par une feuille : le zoom lent s'arrête et reprend où il en était */
+.hero.is-pause .hero-img, html:has(dialog[open]) .hero-img, html:has(dialog[open]) .detail-bg { animation-play-state: paused; }
 .hero-slide::after {
     content: ''; position: absolute; inset: 0; pointer-events: none;
     background:
@@ -1008,8 +1015,8 @@ a.notif:active { transform: scale(0.98); }
     display: flex; flex-direction: column; align-items: center; text-align: center;
 }
 /* Texte : il s'efface vite vers la gauche quand on change de film, et revient en douceur, élément par élément,
-   une fois la nouvelle image posée (classe texte-visible). --texte : fondu quand on défile la page */
-.hero-content { opacity: var(--texte, 1); }
+   une fois la nouvelle image posée (classe texte-visible). Le fondu au défilement de la page est posé en JS */
+.hero-slide.is-active .hero-content { will-change: opacity; }
 .hero-content > * { opacity: 0; translate: -28px 0; transition: opacity 0.2s ease, translate 0.25s ease-in; }
 .hero-slide.texte-visible .hero-content > * { opacity: 1; translate: 0 0; transition: opacity 0.7s ease, translate 0.9s var(--ease); }
 .hero-slide.texte-visible .hero-content > :nth-child(2) { transition-delay: 0.07s; }
@@ -1032,26 +1039,26 @@ a.notif:active { transform: scale(0.98); }
     background: rgba(255, 255, 255, 0.92); color: #07070a;
     box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
-/* Points dans une pastille de verre ; celui du film affiché s'allonge et se remplit (--p, réglé en JS) */
+/* Points dans une pastille de verre ; celui du film affiché s'allonge et se remplit (animation lancée en JS) */
 .hero-dots {
     position: absolute; z-index: 3; left: 50%; bottom: 16px; translate: -50% 0;
     display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 999px;
-    background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-    backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5);
+    background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    /* Largeur fixée d'avance (un point long, les autres courts) : quand le point actif s'allonge,
+       le navigateur ne recalcule que cette pastille, pas la page */
+    box-sizing: border-box; height: 21px; width: calc(50px + (var(--n, 1) - 1) * 13px); contain: strict;
 }
-.hero-dot { position: relative; width: 7px; height: 7px; transition: width 0.5s var(--ease); }
+.hero-dot { flex: none; position: relative; width: 7px; height: 7px; transition: width 0.5s var(--ease); }
 .hero-dot.is-active { width: 30px; }
 .hero-dot::before, .hero-dot::after { content: ''; position: absolute; inset: 0; border-radius: 4px; }
 .hero-dot::before { background: rgba(255, 255, 255, 0.38); }
-.hero-dot::after { background: #fff; transform: scaleX(var(--p, 0)); transform-origin: left; }
-.hero-dot:not(.is-active)::after { transform: scaleX(0); }
+.hero-dot::after { background: #fff; transform: scaleX(0); transform-origin: left; }
 
 /* Badge en verre au-dessus du titre */
 .hero-content .hero-badge {
     display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px;
     font-size: 0.66rem; letter-spacing: 0.1em; color: #fff; text-shadow: none;
-    background: rgba(255, 255, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    background: rgba(255, 255, 255, 0.18); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
 /* Bande-annonce : la vidéo recouvre l'image en fondu ; l'interface YouTube est rognée hors cadre */
@@ -1064,8 +1071,7 @@ a.notif:active { transform: scale(0.98); }
 .hero-son {
     position: absolute; z-index: 3; top: calc(var(--carte-haut) + 12px); right: calc(var(--carte-marge) + 12px);
     display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: #fff;
-    background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
-    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    background: rgba(24, 24, 30, 0.6); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
     animation: fondu 0.6s ease; transition: transform 0.2s var(--ease), background 0.2s;
 }
 .hero-son:active { transform: scale(0.9); }
@@ -1148,7 +1154,7 @@ a.notif:active { transform: scale(0.98); }
 /* Mise en avant façon TV : l'affiche survolée se soulève franchement, les voisines s'effacent un peu */
 @media (hover: hover) and (pointer: fine) {
     .rangee-piste:has(> .card:hover) > .card:not(:hover) .poster { opacity: 0.62; transform: scale(0.97); }
-    .rangee-piste > .card .poster { transition: transform 0.45s var(--ease), box-shadow 0.45s var(--ease), opacity 0.45s ease; }
+    .rangee-piste > .card .poster { transition: transform 0.45s var(--ease), opacity 0.45s ease; }
     .rangee-piste > .card:hover .poster { box-shadow: 0 34px 50px -20px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 255, 255, 0.22); }
     .rangee-piste > .card .poster.is-tilt { transform: perspective(800px) translateY(-8px) scale(1.09) rotateX(calc(var(--ty) * -12deg)) rotateY(calc(var(--tx) * 14deg)); }
     .rangee-piste > .card:hover .card-title { color: #fff; }
@@ -1208,8 +1214,7 @@ html:has(> body.page-detail)::view-transition-old(toolbar) { animation: barreDis
     .fiche-fleche {
         position: absolute; z-index: 3; top: 50%; translate: 0 -50%; display: grid; place-items: center;
         width: 52px; height: 52px; border-radius: 50%; font-size: 1.1rem; color: #fff;
-        background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-        backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+        background: rgba(40, 40, 48, 0.6); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
         opacity: 0; transition: opacity 0.3s, background 0.2s, transform 0.2s var(--ease);
     }
     .fiche-fleche[hidden] { display: none; }
@@ -1235,8 +1240,7 @@ html:has(> body.page-detail)::view-transition-old(toolbar) { animation: barreDis
     .detail.glisse { box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.8); }
     .fiche-voisine { z-index: 0; inset: var(--carte-v) var(--carte-marge); will-change: translate; }
     .fiche-voisine::after { opacity: 0; }
-    /* L'image glisse un peu moins vite que sa carte (--decal, réglé en JS) */
-    .detail-bg, .fv-img { left: var(--decal, 0); right: calc(-1 * var(--decal, 0)); }
+    .fv-img { will-change: translate; }
     .fiche-prec { left: 22px; }
     .fiche-suiv { right: 22px; }
 }
