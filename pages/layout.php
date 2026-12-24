@@ -427,6 +427,7 @@ function piedDePage($base, $actif, $nav = true) {
             barresPrevues = false;
             const y = scrollY;
             topbar?.classList.toggle('scrolled', y > 8);
+            racine.classList.toggle('defile', y > 8);
             if (toolbar) {
                 const colle = repere.getBoundingClientRect().top < haut + 1;
                 toolbar.classList.toggle('is-stuck', colle);
