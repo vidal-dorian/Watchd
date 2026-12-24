@@ -64,7 +64,7 @@ function enTete($base, $titre, $actif, $opts = []) {
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#07070a">
     <title><?= e($titre) ?></title>
     <link rel="icon" href="<?= $base ?>favicon.ico" sizes="48x48">
@@ -95,6 +95,9 @@ function enTete($base, $titre, $actif, $opts = []) {
             return lien.closest('.card')?.querySelector('.poster') ?? lien.querySelector('.notif-visuel')
                 ?? lien.closest('.hero-slide')?.querySelector('.hero-bg');
         }
+
+        // Safari ignore user-scalable=no pour le pincement : on annule le geste lui-même
+        addEventListener('gesturestart', e => e.preventDefault());
 
         const racine = document.documentElement;
         const RACINE = '<?= $base ?>'; // chemin vers la racine du site depuis cette page
@@ -404,8 +407,8 @@ function piedDePage($base, $actif, $nav = true) {
     <a href="<?= $base ?>pages/notifications.php" <?= $actif === 'arrivees' ? 'aria-current="page"' : '' ?>>
         <?php pastilleNav($actif, 'arrivees') ?><i class="fas fa-bell"></i><span>Arrivées</span><?php badgeNotifs($nbNotifs) ?>
     </a>
-    <a href="<?= $base ?>pages/telechargements.php" class="nav-icone" aria-label="Téléchargements" <?= $actif === 'telechargements' ? 'aria-current="page"' : '' ?>>
-        <?php pastilleNav($actif, 'telechargements') ?><i class="fas fa-download"></i>
+    <a href="<?= $base ?>pages/telechargements.php" <?= $actif === 'telechargements' ? 'aria-current="page"' : '' ?>>
+        <?php pastilleNav($actif, 'telechargements') ?><i class="fas fa-download"></i><span>Téléchargements</span>
     </a>
 </nav>
 <?php endif; ?>
